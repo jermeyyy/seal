@@ -19,6 +19,7 @@ export const navigationData: NavItem[] = [
       { label: 'Custom Policies', path: '/guides/custom-policies' },
       { label: 'iOS Integration', path: '/guides/ios' },
       { label: 'Configuration', path: '/guides/configuration' },
+      { label: 'OCSP Verification', path: '/guides/ocsp' },
     ]
   },
   { label: 'Demo', path: '/demo' },

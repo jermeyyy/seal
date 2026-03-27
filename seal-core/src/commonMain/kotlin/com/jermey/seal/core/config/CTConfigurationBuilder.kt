@@ -82,6 +82,13 @@ public class CTConfigurationBuilder {
     /** Maximum age of the cached log list before refresh. Defaults to 70 days. */
     public var logListMaxAge: Duration = 70.days
 
+    private var ocspFallbackConfig: OcspFallbackConfiguration = OcspFallbackConfiguration()
+
+    /** Configure OCSP fallback for CT verification. */
+    public fun ocspFallback(block: OcspFallbackConfigurationBuilder.() -> Unit) {
+        ocspFallbackConfig = OcspFallbackConfigurationBuilder().apply(block).build()
+    }
+
     /**
      * Build the immutable [CTConfiguration].
      */
@@ -94,6 +101,7 @@ public class CTConfigurationBuilder {
         logListCache = logListCache,
         logListNetworkDataSource = logListNetworkDataSource,
         logListMaxAge = logListMaxAge,
+        ocspFallback = ocspFallbackConfig,
     )
 }
 

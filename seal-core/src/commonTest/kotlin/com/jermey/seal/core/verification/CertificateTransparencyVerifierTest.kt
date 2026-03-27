@@ -171,157 +171,175 @@ class CertificateTransparencyVerifierTest {
     // ---- Tests ----
 
     @Test
-    fun emptyCertificateChainReturnsNoScts() = runTest {
-        val result = makeVerifier().verify(emptyList())
-        assertIs<VerificationResult.Failure.NoScts>(result)
-    }
-
-    @Test
-    fun certificateWithNoSctsReturnsNoScts() = runTest {
-        // Minimal cert has no SCT extension; no TLS/OCSP bytes → no SCTs at all.
-        val result = makeVerifier().verify(listOf(minimalCertDer))
-        assertIs<VerificationResult.Failure.NoScts>(result)
-    }
-
-    @Test
-    fun logListFailureReturnsUnknownError() = runTest {
-        val failingSource = FakeLogListDataSource(
-            Result.failure(RuntimeException("network down")),
-        )
-        val logListService = LogListService(
-            networkSource = null,
-            embeddedSource = failingSource,
-        )
-        val verifier = makeVerifier(logListService = logListService)
-        val sctList = buildSctListBytes(buildSctBytes())
-
-        val result = verifier.verify(
-            listOf(minimalCertDer, issuerCertDer),
-            tlsExtensionSctBytes = sctList,
-        )
-
-        assertIs<VerificationResult.Failure.UnknownError>(result)
-    }
-
-    @Test
-    fun sctFromUnknownLogReturnsLogNotTrusted() = runTest {
-        // SCT references a logId that is NOT in the log list → LogNotTrusted
-        val sctList = buildSctListBytes(buildSctBytes(logId = unknownLogId))
-        val verifier = makeVerifier()
-
-        val result = verifier.verify(
-            listOf(minimalCertDer, issuerCertDer),
-            tlsExtensionSctBytes = sctList,
-        )
-
-        // The pass-through policy converts 0 valid SCTs → LogServersFailed
-        assertIs<VerificationResult.Failure.LogServersFailed>(result)
-        assertTrue(result.sctResults.all { it is SctVerificationResult.Invalid.LogNotTrusted })
-    }
-
-    @Test
-    fun sctFromRejectedLogReturnsLogRejected() = runTest {
-        // Log list entry has REJECTED state
-        val json = buildLogListJson(
-            state = """{ "rejected": { "timestamp": "2024-06-01T00:00:00Z" } }""",
-        )
-        val verifier = makeVerifier(logListService = makeLogListService(json))
-        val sctList = buildSctListBytes(buildSctBytes())
-
-        val result = verifier.verify(
-            listOf(minimalCertDer, issuerCertDer),
-            tlsExtensionSctBytes = sctList,
-        )
-
-        assertIs<VerificationResult.Failure.LogServersFailed>(result)
-        assertTrue(result.sctResults.all { it is SctVerificationResult.Invalid.LogRejected })
-    }
-
-    @Test
-    fun validSctWithPassingPolicyReturnsTrusted() = runTest {
-        val sctList = buildSctListBytes(buildSctBytes())
-        val verifier = makeVerifier(
-            cryptoVerifier = FakeCryptoVerifier(verifyResult = true),
-        )
-
-        val result = verifier.verify(
-            listOf(minimalCertDer, issuerCertDer),
-            tlsExtensionSctBytes = sctList,
-        )
-
-        assertIs<VerificationResult.Success.Trusted>(result)
-        assertTrue(result.validScts.isNotEmpty())
-    }
-
-    @Test
-    fun policyFailureIsPropagated() = runTest {
-        val sctList = buildSctListBytes(buildSctBytes())
-
-        // Policy always returns TooFewSctsTrusted regardless of input
-        val strictPolicy = CTPolicy { _, _ ->
-            VerificationResult.Failure.TooFewSctsTrusted(found = 1, required = 3)
+    fun emptyCertificateChainReturnsNoScts() {
+        runTest {
+            val result = makeVerifier().verify(emptyList())
+            assertIs<VerificationResult.Failure.NoScts>(result)
         }
-        val verifier = makeVerifier(
-            cryptoVerifier = FakeCryptoVerifier(verifyResult = true),
-            policy = strictPolicy,
-        )
-
-        val result = verifier.verify(
-            listOf(minimalCertDer, issuerCertDer),
-            tlsExtensionSctBytes = sctList,
-        )
-
-        assertIs<VerificationResult.Failure.TooFewSctsTrusted>(result)
-        assertTrue(result.found == 1 && result.required == 3)
     }
 
     @Test
-    fun tlsExtensionSctsAreIncluded() = runTest {
-        // Verify that SCTs supplied via the tlsExtensionSctBytes parameter are picked up
-        val sctList = buildSctListBytes(buildSctBytes())
-        val verifier = makeVerifier(
-            cryptoVerifier = FakeCryptoVerifier(verifyResult = true),
-        )
-
-        val result = verifier.verify(
-            listOf(minimalCertDer, issuerCertDer),
-            tlsExtensionSctBytes = sctList,
-        )
-
-        assertIs<VerificationResult.Success.Trusted>(result)
-        assertTrue(result.validScts.size == 1)
+    fun certificateWithNoSctsReturnsNoScts() {
+        runTest {
+            // Minimal cert has no SCT extension; no TLS/OCSP bytes → no SCTs at all.
+            val result = makeVerifier().verify(listOf(minimalCertDer))
+            assertIs<VerificationResult.Failure.NoScts>(result)
+        }
     }
 
     @Test
-    fun multipleSctSourcesCombined() = runTest {
-        // Provide one SCT via TLS extension and one via OCSP – both should reach the policy
-        val tlsSctList = buildSctListBytes(buildSctBytes())
-        val ocspSctList = buildSctListBytes(buildSctBytes())
+    fun logListFailureReturnsUnknownError() {
+        runTest {
+            val failingSource = FakeLogListDataSource(
+                Result.failure(RuntimeException("network down")),
+            )
+            val logListService = LogListService(
+                networkSource = null,
+                embeddedSource = failingSource,
+            )
+            val verifier = makeVerifier(logListService = logListService)
+            val sctList = buildSctListBytes(buildSctBytes())
 
-        var evaluatedCount = 0
-        val countingPolicy = CTPolicy { _, sctResults ->
-            evaluatedCount = sctResults.size
-            val valid = sctResults.filterIsInstance<SctVerificationResult.Valid>()
-            if (valid.isNotEmpty()) {
-                VerificationResult.Success.Trusted(valid)
-            } else {
-                VerificationResult.Failure.LogServersFailed(sctResults)
+            val result = verifier.verify(
+                listOf(minimalCertDer, issuerCertDer),
+                tlsExtensionSctBytes = sctList,
+            )
+
+            assertIs<VerificationResult.Failure.UnknownError>(result)
+        }
+    }
+
+    @Test
+    fun sctFromUnknownLogReturnsLogNotTrusted() {
+        runTest {
+            // SCT references a logId that is NOT in the log list → LogNotTrusted
+            val sctList = buildSctListBytes(buildSctBytes(logId = unknownLogId))
+            val verifier = makeVerifier()
+
+            val result = verifier.verify(
+                listOf(minimalCertDer, issuerCertDer),
+                tlsExtensionSctBytes = sctList,
+            )
+
+            // The pass-through policy converts 0 valid SCTs → LogServersFailed
+            assertIs<VerificationResult.Failure.LogServersFailed>(result)
+            assertTrue(result.sctResults.all { it is SctVerificationResult.Invalid.LogNotTrusted })
+        }
+    }
+
+    @Test
+    fun sctFromRejectedLogReturnsLogRejected() {
+        runTest {
+            // Log list entry has REJECTED state
+            val json = buildLogListJson(
+                state = """{ "rejected": { "timestamp": "2024-06-01T00:00:00Z" } }""",
+            )
+            val verifier = makeVerifier(logListService = makeLogListService(json))
+            val sctList = buildSctListBytes(buildSctBytes())
+
+            val result = verifier.verify(
+                listOf(minimalCertDer, issuerCertDer),
+                tlsExtensionSctBytes = sctList,
+            )
+
+            assertIs<VerificationResult.Failure.LogServersFailed>(result)
+            assertTrue(result.sctResults.all { it is SctVerificationResult.Invalid.LogRejected })
+        }
+    }
+
+    @Test
+    fun validSctWithPassingPolicyReturnsTrusted() {
+        runTest {
+            val sctList = buildSctListBytes(buildSctBytes())
+            val verifier = makeVerifier(
+                cryptoVerifier = FakeCryptoVerifier(verifyResult = true),
+            )
+
+            val result = verifier.verify(
+                listOf(minimalCertDer, issuerCertDer),
+                tlsExtensionSctBytes = sctList,
+            )
+
+            assertIs<VerificationResult.Success.Trusted>(result)
+            assertTrue(result.validScts.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun policyFailureIsPropagated() {
+        runTest {
+            val sctList = buildSctListBytes(buildSctBytes())
+
+            // Policy always returns TooFewSctsTrusted regardless of input
+            val strictPolicy = CTPolicy { _, _ ->
+                VerificationResult.Failure.TooFewSctsTrusted(found = 1, required = 3)
             }
+            val verifier = makeVerifier(
+                cryptoVerifier = FakeCryptoVerifier(verifyResult = true),
+                policy = strictPolicy,
+            )
+
+            val result = verifier.verify(
+                listOf(minimalCertDer, issuerCertDer),
+                tlsExtensionSctBytes = sctList,
+            )
+
+            assertIs<VerificationResult.Failure.TooFewSctsTrusted>(result)
+            assertTrue(result.found == 1 && result.required == 3)
         }
+    }
 
-        val verifier = makeVerifier(
-            cryptoVerifier = FakeCryptoVerifier(verifyResult = true),
-            policy = countingPolicy,
-        )
+    @Test
+    fun tlsExtensionSctsAreIncluded() {
+        runTest {
+            // Verify that SCTs supplied via the tlsExtensionSctBytes parameter are picked up
+            val sctList = buildSctListBytes(buildSctBytes())
+            val verifier = makeVerifier(
+                cryptoVerifier = FakeCryptoVerifier(verifyResult = true),
+            )
 
-        val result = verifier.verify(
-            listOf(minimalCertDer, issuerCertDer),
-            tlsExtensionSctBytes = tlsSctList,
-            ocspResponseSctBytes = ocspSctList,
-        )
+            val result = verifier.verify(
+                listOf(minimalCertDer, issuerCertDer),
+                tlsExtensionSctBytes = sctList,
+            )
 
-        assertIs<VerificationResult.Success.Trusted>(result)
-        // Both the TLS and OCSP SCTs should have been forwarded to the policy
-        assertTrue(evaluatedCount == 2, "Expected 2 SCTs evaluated but got $evaluatedCount")
+            assertIs<VerificationResult.Success.Trusted>(result)
+            assertTrue(result.validScts.size == 1)
+        }
+    }
+
+    @Test
+    fun multipleSctSourcesCombined() {
+        runTest {
+            // Provide one SCT via TLS extension and one via OCSP – both should reach the policy
+            val tlsSctList = buildSctListBytes(buildSctBytes())
+            val ocspSctList = buildSctListBytes(buildSctBytes())
+
+            var evaluatedCount = 0
+            val countingPolicy = CTPolicy { _, sctResults ->
+                evaluatedCount = sctResults.size
+                val valid = sctResults.filterIsInstance<SctVerificationResult.Valid>()
+                if (valid.isNotEmpty()) {
+                    VerificationResult.Success.Trusted(valid)
+                } else {
+                    VerificationResult.Failure.LogServersFailed(sctResults)
+                }
+            }
+
+            val verifier = makeVerifier(
+                cryptoVerifier = FakeCryptoVerifier(verifyResult = true),
+                policy = countingPolicy,
+            )
+
+            val result = verifier.verify(
+                listOf(minimalCertDer, issuerCertDer),
+                tlsExtensionSctBytes = tlsSctList,
+                ocspResponseSctBytes = ocspSctList,
+            )
+
+            assertIs<VerificationResult.Success.Trusted>(result)
+            // Both the TLS and OCSP SCTs should have been forwarded to the policy
+            assertTrue(evaluatedCount == 2, "Expected 2 SCTs evaluated but got $evaluatedCount")
+        }
     }
 }

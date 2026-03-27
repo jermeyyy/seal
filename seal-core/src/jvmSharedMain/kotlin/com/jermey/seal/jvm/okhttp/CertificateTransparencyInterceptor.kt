@@ -2,15 +2,21 @@ package com.jermey.seal.jvm.okhttp
 
 import com.jermey.seal.jvm.chain.CertificateChainCleaner
 import com.jermey.seal.jvm.conscrypt.ConscryptSctExtractor
+import com.jermey.seal.jvm.ocsp.OkHttpOcspFetcher
 import com.jermey.seal.core.config.CTConfiguration
 import com.jermey.seal.core.crypto.createCryptoVerifier
 import com.jermey.seal.core.loglist.InMemoryLogListCache
 import com.jermey.seal.core.loglist.LogListService
 import com.jermey.seal.core.model.VerificationResult
+import com.jermey.seal.core.ocsp.CompositeOcspCache
+import com.jermey.seal.core.ocsp.InMemoryOcspCache
+import com.jermey.seal.core.ocsp.OcspFallbackOrchestrator
+import com.jermey.seal.core.ocsp.OcspVerifier
 import com.jermey.seal.core.verification.CertificateTransparencyVerifier
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.Response
+import java.security.MessageDigest
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSocket
@@ -20,6 +26,28 @@ public class CertificateTransparencyInterceptor internal constructor(
 ) : Interceptor {
 
     private val sctExtractor: ConscryptSctExtractor = ConscryptSctExtractor()
+
+    private val ocspFallbackOrchestrator: OcspFallbackOrchestrator? by lazy {
+        val ocspFallbackConfig = configuration.ocspFallback
+        if (!ocspFallbackConfig.enabled) return@lazy null
+
+        val ocspConfig = ocspFallbackConfig.ocspConfig
+        val memoryCache = if (ocspConfig.cache.inMemory) {
+            InMemoryOcspCache(ttl = ocspConfig.cache.ttl)
+        } else null
+        val cache = CompositeOcspCache(memoryCache = memoryCache, diskCache = null)
+        val fetcher = OkHttpOcspFetcher(
+            connectTimeout = ocspConfig.activeRequests.connectTimeout,
+            readTimeout = ocspConfig.activeRequests.readTimeout,
+        )
+        val verifierEngine = OcspVerifier(
+            config = ocspConfig,
+            fetcher = fetcher,
+            cache = cache,
+            sha1Hash = { bytes -> MessageDigest.getInstance("SHA-1").digest(bytes) },
+        )
+        OcspFallbackOrchestrator(config = ocspFallbackConfig, verifier = verifierEngine)
+    }
 
     private val verifier: CertificateTransparencyVerifier by lazy {
         val logListService = LogListService(
@@ -31,6 +59,7 @@ public class CertificateTransparencyInterceptor internal constructor(
             cryptoVerifier = createCryptoVerifier(),
             logListService = logListService,
             policy = configuration.policy,
+            ocspFallbackOrchestrator = ocspFallbackOrchestrator,
         )
     }
 

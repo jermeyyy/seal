@@ -1,6 +1,7 @@
 package com.jermey.seal.demo.data
 
 import com.jermey.seal.jvm.okhttp.installCertificateTransparency
+import com.jermey.seal.core.config.OcspFailurePolicy
 import com.jermey.seal.core.model.VerificationResult
 import com.jermey.seal.demo.CtCheckResult
 import com.jermey.seal.demo.Engine
@@ -40,6 +41,10 @@ actual class CtVerificationRepository actual constructor() {
         val client = createCtHttpClient(
             ctConfig = {
                 failOnError = false
+                ocspFallback {
+                    enabled = true
+                    failurePolicy = OcspFailurePolicy.LENIENT
+                }
                 logger = { host, result ->
                     println("SealCT Ktor CT [$host]: $result")
                     verificationResults[host] = result
@@ -66,6 +71,10 @@ actual class CtVerificationRepository actual constructor() {
         val client = OkHttpClient.Builder()
             .installCertificateTransparency {
                 failOnError = false
+                ocspFallback {
+                    enabled = true
+                    failurePolicy = OcspFailurePolicy.LENIENT
+                }
                 logger = { host, result ->
                     android.util.Log.d("SealCT", "OkHttp CT [$host]: $result")
                     verificationResults[host] = result

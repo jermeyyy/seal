@@ -130,6 +130,8 @@ private fun describeResult(result: VerificationResult): String = when (result) {
         "CT disabled for this host"
     is VerificationResult.Success.DisabledStaleLogList ->
         "CT disabled — stale log list"
+    is VerificationResult.Success.OcspFallbackVerified ->
+        "OCSP Fallback Verified (${result.ocspSctsCount} OCSP SCTs)"
     is VerificationResult.Failure.NoScts ->
         "No SCTs found"
     is VerificationResult.Failure.TooFewSctsTrusted ->
@@ -140,4 +142,6 @@ private fun describeResult(result: VerificationResult): String = when (result) {
         "Log server verification failed"
     is VerificationResult.Failure.UnknownError ->
         "Error: ${result.cause.message ?: "Unknown"}"
+    is VerificationResult.Failure.CertificateRevoked ->
+        "Certificate Revoked"
 }

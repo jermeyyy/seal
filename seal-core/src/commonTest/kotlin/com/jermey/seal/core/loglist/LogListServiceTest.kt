@@ -73,229 +73,245 @@ class LogListServiceTest {
     // -- Tests --
 
     @Test
-    fun returnsEmbeddedListWhenNoCacheAndNoNetwork() = runTest {
-        val embedded = FakeEmbeddedSource(
-            Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
-        )
-        val service = LogListService(
-            networkSource = null,
-            embeddedSource = embedded,
-            cache = InMemoryLogListCache(),
-            signatureVerifier = null,
-        )
-
-        val result = service.getLogList()
-
-        assertIs<LogListResult.Success>(result)
-        assertEquals(LogListResult.Source.EMBEDDED, result.source)
-        assertTrue(result.servers.isNotEmpty())
-        assertEquals(false, result.isStale)
-    }
-
-    @Test
-    fun returnsCachedListWhenCacheIsFresh() = runTest {
-        val now = Instant.parse("2025-06-01T00:00:00Z")
-        val cache = InMemoryLogListCache()
-        cache.put(
-            CachedLogList(
-                jsonBytes = testJsonBytes,
-                signatureBytes = null,
-                fetchedAt = Instant.parse("2025-05-01T00:00:00Z"), // ~31 days old, within 70-day maxAge
+    fun returnsEmbeddedListWhenNoCacheAndNoNetwork() {
+        runTest {
+            val embedded = FakeEmbeddedSource(
+                Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
             )
-        )
-        val embedded = FakeEmbeddedSource(
-            Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
-        )
-        val service = LogListService(
-            networkSource = null,
-            embeddedSource = embedded,
-            cache = cache,
-            signatureVerifier = null,
-            clock = FakeClock(now),
-        )
-
-        val result = service.getLogList()
-
-        assertIs<LogListResult.Success>(result)
-        assertEquals(LogListResult.Source.CACHE, result.source)
-        assertEquals(false, result.isStale)
-        assertTrue(result.servers.isNotEmpty())
-    }
-
-    @Test
-    fun refreshesFromNetworkWhenCacheIsStale() = runTest {
-        val now = Instant.parse("2025-06-01T00:00:00Z")
-        val cache = InMemoryLogListCache()
-        cache.put(
-            CachedLogList(
-                jsonBytes = testJsonBytes,
-                signatureBytes = null,
-                fetchedAt = Instant.parse("2025-01-01T00:00:00Z"), // ~151 days old, > 70-day maxAge
+            val service = LogListService(
+                networkSource = null,
+                embeddedSource = embedded,
+                cache = InMemoryLogListCache(),
+                signatureVerifier = null,
             )
-        )
-        val networkJson = testLogListJson.encodeToByteArray()
-        val network = FakeNetworkSource(
-            Result.success(RawLogList(jsonBytes = networkJson, signatureBytes = null))
-        )
-        val embedded = FakeEmbeddedSource(
-            Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
-        )
-        val service = LogListService(
-            networkSource = network,
-            embeddedSource = embedded,
-            cache = cache,
-            signatureVerifier = null,
-            clock = FakeClock(now),
-        )
 
-        val result = service.getLogList()
+            val result = service.getLogList()
 
-        assertIs<LogListResult.Success>(result)
-        assertEquals(LogListResult.Source.NETWORK, result.source)
-        assertEquals(false, result.isStale)
-        assertTrue(result.servers.isNotEmpty())
+            assertIs<LogListResult.Success>(result)
+            assertEquals(LogListResult.Source.EMBEDDED, result.source)
+            assertTrue(result.servers.isNotEmpty())
+            assertEquals(false, result.isStale)
+        }
     }
 
     @Test
-    fun fallsBackToStaleCacheWhenNetworkFails() = runTest {
-        val now = Instant.parse("2025-06-01T00:00:00Z")
-        val cache = InMemoryLogListCache()
-        cache.put(
-            CachedLogList(
-                jsonBytes = testJsonBytes,
-                signatureBytes = null,
-                fetchedAt = Instant.parse("2025-01-01T00:00:00Z"), // stale
-            )
-        )
-        val network = FakeNetworkSource(
-            Result.failure(RuntimeException("Network error"))
-        )
-        val embedded = FakeEmbeddedSource(
-            Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
-        )
-        val service = LogListService(
-            networkSource = network,
-            embeddedSource = embedded,
-            cache = cache,
-            signatureVerifier = null,
-            clock = FakeClock(now),
-        )
-
-        val result = service.getLogList()
-
-        assertIs<LogListResult.Success>(result)
-        assertEquals(LogListResult.Source.CACHE, result.source)
-        assertEquals(true, result.isStale)
-        assertTrue(result.servers.isNotEmpty())
-    }
-
-    @Test
-    fun fallsBackToEmbeddedWhenNothingElseWorks() = runTest {
-        val now = Instant.parse("2025-06-01T00:00:00Z")
-        val network = FakeNetworkSource(
-            Result.failure(RuntimeException("Network error"))
-        )
-        val embedded = FakeEmbeddedSource(
-            Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
-        )
-        val service = LogListService(
-            networkSource = network,
-            embeddedSource = embedded,
-            cache = InMemoryLogListCache(), // empty cache
-            signatureVerifier = null,
-            clock = FakeClock(now),
-        )
-
-        val result = service.getLogList()
-
-        assertIs<LogListResult.Success>(result)
-        assertEquals(LogListResult.Source.EMBEDDED, result.source)
-        assertEquals(false, result.isStale)
-    }
-
-    @Test
-    fun returnsFailureWhenAllSourcesFail() = runTest {
-        val network = FakeNetworkSource(
-            Result.failure(RuntimeException("Network error"))
-        )
-        val embedded = FakeEmbeddedSource(
-            Result.failure(RuntimeException("Embedded error"))
-        )
-        val service = LogListService(
-            networkSource = network,
-            embeddedSource = embedded,
-            cache = InMemoryLogListCache(),
-            signatureVerifier = null,
-        )
-
-        val result = service.getLogList()
-
-        assertIs<LogListResult.Failure>(result)
-        assertEquals("Embedded error", result.error.message)
-    }
-
-    @Test
-    fun skipsNetworkResultWhenSignatureIsInvalid() = runTest {
-        val now = Instant.parse("2025-06-01T00:00:00Z")
-        val signatureBytes = ByteArray(64) { 0xFF.toByte() }
-        val network = FakeNetworkSource(
-            Result.success(
-                RawLogList(
+    fun returnsCachedListWhenCacheIsFresh() {
+        runTest {
+            val now = Instant.parse("2025-06-01T00:00:00Z")
+            val cache = InMemoryLogListCache()
+            cache.put(
+                CachedLogList(
                     jsonBytes = testJsonBytes,
-                    signatureBytes = signatureBytes,
+                    signatureBytes = null,
+                    fetchedAt = Instant.parse("2025-05-01T00:00:00Z"), // ~31 days old, within 70-day maxAge
                 )
             )
-        )
-        val embedded = FakeEmbeddedSource(
-            Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
-        )
-        // Use a real LogListSignatureVerifier is tricky since it needs CryptoVerifier,
-        // so we test the flow by providing no verifier (network succeeds) vs
-        // testing the stale-cache fallback path when network is skipped.
-        // Instead, we simulate the scenario: network provides data with a signature,
-        // but we have no signature verifier set → signature check is skipped → network succeeds.
-        val service = LogListService(
-            networkSource = network,
-            embeddedSource = embedded,
-            cache = InMemoryLogListCache(),
-            signatureVerifier = null, // no verifier means signature check is skipped
-            clock = FakeClock(now),
-        )
+            val embedded = FakeEmbeddedSource(
+                Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
+            )
+            val service = LogListService(
+                networkSource = null,
+                embeddedSource = embedded,
+                cache = cache,
+                signatureVerifier = null,
+                clock = FakeClock(now),
+            )
 
-        val result = service.getLogList()
+            val result = service.getLogList()
 
-        // With no verifier, signature is not checked → network result is accepted
-        assertIs<LogListResult.Success>(result)
-        assertEquals(LogListResult.Source.NETWORK, result.source)
+            assertIs<LogListResult.Success>(result)
+            assertEquals(LogListResult.Source.CACHE, result.source)
+            assertEquals(false, result.isStale)
+            assertTrue(result.servers.isNotEmpty())
+        }
     }
 
     @Test
-    fun networkResultIsCachedForSubsequentCalls() = runTest {
-        val now = Instant.parse("2025-06-01T00:00:00Z")
-        val cache = InMemoryLogListCache()
-        val network = FakeNetworkSource(
-            Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
-        )
-        val embedded = FakeEmbeddedSource(
-            Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
-        )
-        val service = LogListService(
-            networkSource = network,
-            embeddedSource = embedded,
-            cache = cache,
-            signatureVerifier = null,
-            clock = FakeClock(now),
-        )
+    fun refreshesFromNetworkWhenCacheIsStale() {
+        runTest {
+            val now = Instant.parse("2025-06-01T00:00:00Z")
+            val cache = InMemoryLogListCache()
+            cache.put(
+                CachedLogList(
+                    jsonBytes = testJsonBytes,
+                    signatureBytes = null,
+                    fetchedAt = Instant.parse("2025-01-01T00:00:00Z"), // ~151 days old, > 70-day maxAge
+                )
+            )
+            val networkJson = testLogListJson.encodeToByteArray()
+            val network = FakeNetworkSource(
+                Result.success(RawLogList(jsonBytes = networkJson, signatureBytes = null))
+            )
+            val embedded = FakeEmbeddedSource(
+                Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
+            )
+            val service = LogListService(
+                networkSource = network,
+                embeddedSource = embedded,
+                cache = cache,
+                signatureVerifier = null,
+                clock = FakeClock(now),
+            )
 
-        // First call: cache empty → network
-        val first = service.getLogList()
-        assertIs<LogListResult.Success>(first)
-        assertEquals(LogListResult.Source.NETWORK, first.source)
+            val result = service.getLogList()
 
-        // Second call: cache should be populated → returns from cache
-        val second = service.getLogList()
-        assertIs<LogListResult.Success>(second)
-        assertEquals(LogListResult.Source.CACHE, second.source)
-        assertEquals(false, second.isStale)
+            assertIs<LogListResult.Success>(result)
+            assertEquals(LogListResult.Source.NETWORK, result.source)
+            assertEquals(false, result.isStale)
+            assertTrue(result.servers.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun fallsBackToStaleCacheWhenNetworkFails() {
+        runTest {
+            val now = Instant.parse("2025-06-01T00:00:00Z")
+            val cache = InMemoryLogListCache()
+            cache.put(
+                CachedLogList(
+                    jsonBytes = testJsonBytes,
+                    signatureBytes = null,
+                    fetchedAt = Instant.parse("2025-01-01T00:00:00Z"), // stale
+                )
+            )
+            val network = FakeNetworkSource(
+                Result.failure(RuntimeException("Network error"))
+            )
+            val embedded = FakeEmbeddedSource(
+                Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
+            )
+            val service = LogListService(
+                networkSource = network,
+                embeddedSource = embedded,
+                cache = cache,
+                signatureVerifier = null,
+                clock = FakeClock(now),
+            )
+
+            val result = service.getLogList()
+
+            assertIs<LogListResult.Success>(result)
+            assertEquals(LogListResult.Source.CACHE, result.source)
+            assertEquals(true, result.isStale)
+            assertTrue(result.servers.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun fallsBackToEmbeddedWhenNothingElseWorks() {
+        runTest {
+            val now = Instant.parse("2025-06-01T00:00:00Z")
+            val network = FakeNetworkSource(
+                Result.failure(RuntimeException("Network error"))
+            )
+            val embedded = FakeEmbeddedSource(
+                Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
+            )
+            val service = LogListService(
+                networkSource = network,
+                embeddedSource = embedded,
+                cache = InMemoryLogListCache(), // empty cache
+                signatureVerifier = null,
+                clock = FakeClock(now),
+            )
+
+            val result = service.getLogList()
+
+            assertIs<LogListResult.Success>(result)
+            assertEquals(LogListResult.Source.EMBEDDED, result.source)
+            assertEquals(false, result.isStale)
+        }
+    }
+
+    @Test
+    fun returnsFailureWhenAllSourcesFail() {
+        runTest {
+            val network = FakeNetworkSource(
+                Result.failure(RuntimeException("Network error"))
+            )
+            val embedded = FakeEmbeddedSource(
+                Result.failure(RuntimeException("Embedded error"))
+            )
+            val service = LogListService(
+                networkSource = network,
+                embeddedSource = embedded,
+                cache = InMemoryLogListCache(),
+                signatureVerifier = null,
+            )
+
+            val result = service.getLogList()
+
+            assertIs<LogListResult.Failure>(result)
+            assertEquals("Embedded error", result.error.message)
+        }
+    }
+
+    @Test
+    fun skipsNetworkResultWhenSignatureIsInvalid() {
+        runTest {
+            val now = Instant.parse("2025-06-01T00:00:00Z")
+            val signatureBytes = ByteArray(64) { 0xFF.toByte() }
+            val network = FakeNetworkSource(
+                Result.success(
+                    RawLogList(
+                        jsonBytes = testJsonBytes,
+                        signatureBytes = signatureBytes,
+                    )
+                )
+            )
+            val embedded = FakeEmbeddedSource(
+                Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
+            )
+            // Use a real LogListSignatureVerifier is tricky since it needs CryptoVerifier,
+            // so we test the flow by providing no verifier (network succeeds) vs
+            // testing the stale-cache fallback path when network is skipped.
+            // Instead, we simulate the scenario: network provides data with a signature,
+            // but we have no signature verifier set → signature check is skipped → network succeeds.
+            val service = LogListService(
+                networkSource = network,
+                embeddedSource = embedded,
+                cache = InMemoryLogListCache(),
+                signatureVerifier = null, // no verifier means signature check is skipped
+                clock = FakeClock(now),
+            )
+
+            val result = service.getLogList()
+
+            // With no verifier, signature is not checked → network result is accepted
+            assertIs<LogListResult.Success>(result)
+            assertEquals(LogListResult.Source.NETWORK, result.source)
+        }
+    }
+
+    @Test
+    fun networkResultIsCachedForSubsequentCalls() {
+        runTest {
+            val now = Instant.parse("2025-06-01T00:00:00Z")
+            val cache = InMemoryLogListCache()
+            val network = FakeNetworkSource(
+                Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
+            )
+            val embedded = FakeEmbeddedSource(
+                Result.success(RawLogList(jsonBytes = testJsonBytes, signatureBytes = null))
+            )
+            val service = LogListService(
+                networkSource = network,
+                embeddedSource = embedded,
+                cache = cache,
+                signatureVerifier = null,
+                clock = FakeClock(now),
+            )
+
+            // First call: cache empty → network
+            val first = service.getLogList()
+            assertIs<LogListResult.Success>(first)
+            assertEquals(LogListResult.Source.NETWORK, first.source)
+
+            // Second call: cache should be populated → returns from cache
+            val second = service.getLogList()
+            assertIs<LogListResult.Success>(second)
+            assertEquals(LogListResult.Source.CACHE, second.source)
+            assertEquals(false, second.isStale)
+        }
     }
 }

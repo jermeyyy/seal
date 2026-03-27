@@ -50,6 +50,17 @@ public sealed class VerificationResult {
 
         /** Verification was skipped because the log list is stale and the policy allows it. */
         public data object DisabledStaleLogList : Success()
+
+        /**
+         * CT policy satisfied after OCSP fallback provided additional SCTs.
+         *
+         * @property validScts The SCTs that passed signature verification (merged from all sources).
+         * @property ocspSctsCount The number of SCTs contributed by the OCSP fallback.
+         */
+        public data class OcspFallbackVerified(
+            public val validScts: List<SctVerificationResult.Valid>,
+            public val ocspSctsCount: Int,
+        ) : Success()
     }
 
     /**
@@ -88,5 +99,8 @@ public sealed class VerificationResult {
          * @property cause The underlying exception.
          */
         public data class UnknownError(public val cause: Throwable) : Failure()
+
+        /** Certificate is revoked according to OCSP response. */
+        public data object CertificateRevoked : Failure()
     }
 }

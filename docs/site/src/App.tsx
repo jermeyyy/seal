@@ -13,6 +13,7 @@ import Ktor from '@pages/Guides/Ktor/Ktor'
 import CustomPolicies from '@pages/Guides/CustomPolicies/CustomPolicies'
 import IOS from '@pages/Guides/iOS/iOS'
 import Configuration from '@pages/Guides/Configuration/Configuration'
+import Ocsp from '@pages/Guides/Ocsp/Ocsp'
 import WhyCT from '@pages/WhyCT/WhyCT'
 
 function App() {
@@ -33,6 +34,7 @@ function App() {
               <Route path="/guides/custom-policies" element={<CustomPolicies />} />
               <Route path="/guides/ios" element={<IOS />} />
               <Route path="/guides/configuration" element={<Configuration />} />
+              <Route path="/guides/ocsp" element={<Ocsp />} />
 
               <Route path="/why-ct" element={<WhyCT />} />
               <Route path="/demo" element={<Demo />} />

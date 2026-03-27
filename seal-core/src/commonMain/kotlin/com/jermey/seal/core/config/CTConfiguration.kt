@@ -28,4 +28,6 @@ public class CTConfiguration internal constructor(
     public val logListNetworkDataSource: LogListDataSource?,
     /** Maximum age of the cached log list before refresh. */
     public val logListMaxAge: Duration,
+    /** OCSP fallback configuration for CT verification. */
+    public val ocspFallback: OcspFallbackConfiguration = OcspFallbackConfiguration(),
 )

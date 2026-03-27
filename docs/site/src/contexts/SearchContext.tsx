@@ -68,6 +68,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       content: 'Complete configuration reference for host patterns, log lists, caching, and failure modes'
     },
     {
+      id: 'guides-ocsp',
+      title: 'OCSP Verification',
+      route: '/guides/ocsp',
+      content: 'OCSP verification standalone and as CT fallback, revocation checking, cache configuration'
+    },
+    {
       id: 'demo',
       title: 'Demo',
       route: '/demo',

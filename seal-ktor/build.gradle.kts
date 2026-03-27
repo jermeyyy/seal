@@ -53,6 +53,14 @@ kotlin {
                 implementation(libs.ktor.client.js)
             }
         }
+        val jvmTest by getting {
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.kotlin.testJunit)
+                implementation(libs.ktor.client.okhttp)
+                implementation(libs.okhttp)
+            }
+        }
     }
 }
 

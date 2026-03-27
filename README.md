@@ -307,6 +307,99 @@ val custom = CTPolicy { certificateLifetimeDays, sctResults ->
 
 For more details, see [Configuration](https://jermeyyy.github.io/seal/guides/configuration).
 
+## OCSP Verification
+
+Seal provides OCSP (Online Certificate Status Protocol) verification as both a **standalone** feature and a **fallback** within CT verification. OCSP checks whether a certificate has been revoked, adding an extra layer of security beyond Certificate Transparency.
+
+### Standalone OCSP (OkHttp — Android & JVM Desktop)
+
+```kotlin
+import com.jermey.seal.jvm.ocsp.installOcsp
+
+val client = OkHttpClient.Builder()
+    .installOcsp {
+        checkRevocation = true
+        extractScts = true
+        failOnError = false
+        activeRequests {
+            connectTimeout = 5.seconds
+            readTimeout = 10.seconds
+        }
+        cache {
+            inMemory = true
+            ttl = 24.hours
+        }
+    }
+    .build()
+```
+
+### CT + OCSP Fallback (OkHttp — Android & JVM Desktop)
+
+When CT verification fails (e.g., too few SCTs), OCSP fallback can attempt to verify the certificate via OCSP before failing the connection:
+
+```kotlin
+import com.jermey.seal.jvm.okhttp.installCertificateTransparency
+import com.jermey.seal.core.config.OcspFailurePolicy
+
+val client = OkHttpClient.Builder()
+    .installCertificateTransparency {
+        +"*.example.com"
+        failOnError = true
+        ocspFallback {
+            enabled = true
+            failurePolicy = OcspFailurePolicy.LENIENT
+            activeRequests {
+                connectTimeout = 5.seconds
+            }
+        }
+    }
+    .build()
+```
+
+### OCSP with Ktor
+
+```kotlin
+import com.jermey.seal.ktor.installOcsp
+import com.jermey.seal.ktor.certificateTransparency
+
+// Standalone OCSP
+val client = HttpClient(OkHttp) {
+    installOcsp {
+        checkRevocation = true
+        failOnError = false
+    }
+}
+
+// CT + OCSP fallback
+val client = HttpClient(OkHttp) {
+    certificateTransparency {
+        +"*.example.com"
+        ocspFallback {
+            enabled = true
+        }
+    }
+}
+```
+
+### OCSP Failure Policy
+
+| Policy | Behavior |
+|--------|----------|
+| `OcspFailurePolicy.STRICT` | Fail verification if OCSP fallback itself fails |
+| `OcspFailurePolicy.LENIENT` | Pass verification even if OCSP fallback fails (fail-open) |
+| `OcspFailurePolicy.FOLLOW_FAIL_ON_ERROR` | Follow the top-level `failOnError` setting (default) |
+
+### Platform Behavior
+
+| Platform | OCSP Support |
+|----------|-------------|
+| Android | Full support — standalone + CT fallback |
+| JVM Desktop | Full support — standalone + CT fallback |
+| iOS | OCSP handled natively by SecTrust framework; configuration is accepted but no-op |
+| wasmJs | OCSP handled natively by browser; configuration is accepted but no-op |
+
+For full guide, see [OCSP Verification](https://jermeyyy.github.io/seal/guides/ocsp).
+
 ## iOS
 
 ### SecTrust Integration

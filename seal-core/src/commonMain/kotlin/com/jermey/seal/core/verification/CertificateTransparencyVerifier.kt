@@ -4,6 +4,7 @@ import com.jermey.seal.core.crypto.CryptoVerifier
 import com.jermey.seal.core.loglist.LogListResult
 import com.jermey.seal.core.loglist.LogListService
 import com.jermey.seal.core.model.*
+import com.jermey.seal.core.ocsp.OcspFallbackOrchestrator
 import com.jermey.seal.core.parser.SctListParser
 import com.jermey.seal.core.policy.CTPolicy
 import com.jermey.seal.core.x509.CertificateParser
@@ -21,11 +22,17 @@ import kotlinx.datetime.toInstant
  * @param logListService Service for obtaining the trusted log list
  * @param policy CT policy to evaluate (e.g., Chrome or Apple policy)
  */
-public class CertificateTransparencyVerifier(
+public class CertificateTransparencyVerifier internal constructor(
     private val cryptoVerifier: CryptoVerifier,
     private val logListService: LogListService,
     private val policy: CTPolicy,
+    private val ocspFallbackOrchestrator: OcspFallbackOrchestrator?,
 ) {
+    public constructor(
+        cryptoVerifier: CryptoVerifier,
+        logListService: LogListService,
+        policy: CTPolicy,
+    ) : this(cryptoVerifier, logListService, policy, null)
     private val sctSignatureVerifier = SctSignatureVerifier(cryptoVerifier)
 
     /**
@@ -51,8 +58,19 @@ public class CertificateTransparencyVerifier(
             val issuerCertDer = certificateChain.getOrNull(1)
 
             // Step 1: Collect all SCTs from all sources
-            val allScts = collectScts(leafCertDer, tlsExtensionSctBytes, ocspResponseSctBytes)
+            var allScts = collectScts(leafCertDer, tlsExtensionSctBytes, ocspResponseSctBytes)
             println("SealCT: Collected ${allScts.size} SCTs for verification")
+
+            // Try OCSP fallback if no SCTs found
+            if (allScts.isEmpty() && ocspFallbackOrchestrator != null) {
+                when (val fallback = ocspFallbackOrchestrator.attemptFallback(leafCertDer, issuerCertDer)) {
+                    is OcspFallbackOrchestrator.FallbackResult.CertificateRevoked ->
+                        return VerificationResult.Failure.CertificateRevoked
+                    is OcspFallbackOrchestrator.FallbackResult.SctsFound ->
+                        allScts = allScts + fallback.scts
+                    else -> {} // fall through to NoScts
+                }
+            }
 
             if (allScts.isEmpty()) {
                 return VerificationResult.Failure.NoScts
@@ -92,6 +110,28 @@ public class CertificateTransparencyVerifier(
             // Step 5: Apply policy
             val result = policy.evaluate(certificateLifetimeDays, sctResults)
 
+            // Try OCSP fallback if policy evaluation failed
+            if (result is VerificationResult.Failure && ocspFallbackOrchestrator != null) {
+                when (val fallback = ocspFallbackOrchestrator.attemptFallback(leafCertDer, issuerCertDer)) {
+                    is OcspFallbackOrchestrator.FallbackResult.CertificateRevoked ->
+                        return VerificationResult.Failure.CertificateRevoked
+                    is OcspFallbackOrchestrator.FallbackResult.SctsFound -> {
+                        val mergedScts = allScts + fallback.scts
+                        val mergedResults = mergedScts.map { sct ->
+                            verifySct(sct, logServersByLogId, leafCertDer, issuerCertDer)
+                        }
+                        val mergedResult = policy.evaluate(certificateLifetimeDays, mergedResults)
+                        if (mergedResult is VerificationResult.Success.Trusted) {
+                            return VerificationResult.Success.OcspFallbackVerified(
+                                validScts = mergedResults.filterIsInstance<SctVerificationResult.Valid>(),
+                                ocspSctsCount = fallback.scts.size,
+                            )
+                        }
+                    }
+                    else -> {} // no-op
+                }
+            }
+
             // Log final verification summary
             val validCount = sctResults.count { it is SctVerificationResult.Valid }
             val invalidCount = sctResults.size - validCount
@@ -108,6 +148,8 @@ public class CertificateTransparencyVerifier(
                     println("SealCT: ○ SKIPPED - Disabled for host")
                 is VerificationResult.Success.DisabledStaleLogList ->
                     println("SealCT: ○ SKIPPED - Stale log list")
+                is VerificationResult.Success.OcspFallbackVerified ->
+                    println("SealCT: ✓ OCSP-FALLBACK - CT policy satisfied after OCSP fallback with ${result.ocspSctsCount} additional SCTs")
                 is VerificationResult.Failure.NoScts ->
                     println("SealCT: ✗ NOT TRUSTED - No SCTs found in certificate")
                 is VerificationResult.Failure.TooFewSctsTrusted ->
@@ -118,6 +160,8 @@ public class CertificateTransparencyVerifier(
                     println("SealCT: ✗ NOT TRUSTED - All ${result.sctResults.size} SCTs failed verification")
                 is VerificationResult.Failure.UnknownError ->
                     println("SealCT: ✗ NOT TRUSTED - Error: ${result.cause.message}")
+                is VerificationResult.Failure.CertificateRevoked ->
+                    println("SealCT: ✗ NOT TRUSTED - Certificate revoked (OCSP)")
             }
 
             // Log individual failure reasons

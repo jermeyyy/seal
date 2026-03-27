@@ -41,6 +41,12 @@ data class VerificationResultDto(
                 type = "DisabledStaleLogList",
                 isSuccess = true,
             )
+            is VerificationResult.Success.OcspFallbackVerified -> VerificationResultDto(
+                type = "OcspFallbackVerified",
+                isSuccess = true,
+                validScts = result.validScts.map { SctDto.from(it) },
+                platformInfo = "OCSP Fallback (${result.ocspSctsCount} OCSP SCTs)",
+            )
             is VerificationResult.Failure.NoScts -> VerificationResultDto(
                 type = "NoScts",
                 isSuccess = false,
@@ -67,6 +73,11 @@ data class VerificationResultDto(
                 type = "UnknownError",
                 isSuccess = false,
                 errorMessage = result.cause.message ?: "Unknown error",
+            )
+            is VerificationResult.Failure.CertificateRevoked -> VerificationResultDto(
+                type = "CertificateRevoked",
+                isSuccess = false,
+                errorMessage = "Certificate Revoked",
             )
         }
     }
