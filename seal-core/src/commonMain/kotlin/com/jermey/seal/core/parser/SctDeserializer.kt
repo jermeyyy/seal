@@ -7,7 +7,7 @@ import com.jermey.seal.core.model.Origin
 import com.jermey.seal.core.model.SctVersion
 import com.jermey.seal.core.model.SignatureAlgorithm
 import com.jermey.seal.core.model.SignedCertificateTimestamp
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Parses a single SCT from raw bytes per RFC 6962 §3.3.

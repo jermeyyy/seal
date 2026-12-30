@@ -1,6 +1,6 @@
 package com.jermey.seal.core.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Represents a single Certificate Transparency log server from the CT log list.

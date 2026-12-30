@@ -1,6 +1,6 @@
 package com.jermey.seal.core.model
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * A Signed Certificate Timestamp (SCT) as defined in RFC 6962 §3.2.

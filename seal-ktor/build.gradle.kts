@@ -10,7 +10,7 @@ plugins {
 kotlin {
     explicitApi()
 
-    androidLibrary {
+    android {
         namespace = "com.jermey.seal.ktor"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
@@ -48,7 +48,7 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
-        val wasmJsMain by getting {
+        getByName("wasmJsMain") {
             dependencies {
                 implementation(libs.ktor.client.js)
             }
