@@ -2,6 +2,8 @@ package com.jermey.seal.core.pinning
 
 import com.jermey.seal.core.crypto.CryptoVerifier
 import com.jermey.seal.core.model.SignatureAlgorithm
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -78,3 +80,16 @@ internal fun pinFilePayload(
 
 internal fun signed(payload: ByteArray, key: ByteArray = SIGNING_KEY): SignedPins =
     SignedPins(payload, FakeCrypto.sign(key, payload))
+
+/** A verifier for [HOST] that uses [FakeCrypto], for tests of code that only passes certificates on. */
+internal fun pinnedTestVerifier(configure: PinningConfigurationBuilder.() -> Unit): CertificatePinVerifier =
+    CertificatePinVerifier(
+        configuration = pinningConfiguration {
+            +HOST
+            signingKey = Base64.encode(SIGNING_KEY)
+            configure()
+        },
+        crypto = FakeCrypto,
+        clock = MutableClock(),
+        scope = CoroutineScope(Dispatchers.Default),
+    )

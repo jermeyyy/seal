@@ -46,6 +46,9 @@ public class CertificatePinVerifier internal constructor(
     public fun shouldBlock(result: PinningResult): Boolean =
         result is PinningResult.Failure && !configuration.reportOnly
 
+    /** Whether [host] needs a check at all, so that callers can skip working out its chain. */
+    internal fun isPinned(host: String): Boolean = configuration.hostMatcher.matches(normalizeHost(host))
+
     private suspend fun check(host: String, chain: List<ByteArray>): PinningResult {
         if (!configuration.hostMatcher.matches(host)) return PinningResult.Success.NotPinned
         val chainPins = runCatching {
