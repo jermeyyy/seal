@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Dynamic certificate pinning, shared part (`com.jermey.seal.core.pinning`): download signed pins from your own API with the `downloadPins` and `parsePins` lambdas, or from a file in the built-in format with `pinServer`, and check certificate chains against them with `CertificatePinVerifier`. OkHttp, URLSession and Ktor don't use it yet.
+
 ### Security
 - iOS: leave server trust evaluation to the system. Previously, a certificate could be accepted without the system checks when the host was excluded from CT checks or when CT verification succeeded. This allowed self-signed, expired and wrong-host certificates that iOS would reject. Affects `certificateTransparency {}` with the Ktor Darwin engine and `UrlSessionCtHelper`.
 
