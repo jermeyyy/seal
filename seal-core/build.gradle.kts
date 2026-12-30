@@ -11,7 +11,7 @@ plugins {
 kotlin {
     explicitApi()
 
-    androidLibrary {
+    android {
         namespace = "com.jermey.seal.core"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
@@ -50,13 +50,13 @@ kotlin {
         }
 
         // jvmSharedMain: shared between androidMain and jvmMain (Conscrypt, OkHttp, TrustManager)
-        val jvmSharedMain by creating {
+        val jvmSharedMain = create("jvmSharedMain") {
             dependsOn(commonMain.get())
             dependencies {
                 implementation(libs.okhttp)
             }
         }
-        val jvmSharedTest by creating {
+        val jvmSharedTest = create("jvmSharedTest") {
             dependsOn(commonTest.get())
             dependencies {
                 implementation(libs.kotlin.test)
@@ -76,7 +76,7 @@ kotlin {
             implementation(libs.conscrypt.openjdk)
         }
 
-        val jvmTest by getting {
+        getByName("jvmTest") {
             dependsOn(jvmSharedTest)
         }
     }

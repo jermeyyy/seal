@@ -25,22 +25,22 @@ The project is **fully implemented** — all 8 implementation phases are complet
 - **Convention plugin** — `seal.publishing` in build-logic for Maven Central publishing
 
 ## Tech Stack
-- **Kotlin**: 2.3.0
-- **Compose Multiplatform**: 1.10.0
-- **AGP**: 9.0.0
-- **Android minSdk**: 24, compileSdk/targetSdk: 36
+- **Kotlin**: 2.5.0
+- **Compose Multiplatform**: 1.13.0
+- **AGP**: 9.5.3
+- **Android minSdk**: 24, compileSdk: 37 (demo 37.2), targetSdk: 36
 - **iOS targets**: iosArm64, iosSimulatorArm64
 - **JVM Desktop**: JVM target via Conscrypt openjdk-uber
 - **Web**: wasmJs (browser-native CT; audit mode only)
-- **kotlinx-serialization-json**: 1.8.1
-- **kotlinx-datetime**: 0.7.1
-- **kotlinx-io**: 0.7.0
-- **kotlinx-coroutines**: 1.10.2
-- **Ktor**: 3.4.0
+- **kotlinx-serialization-json**: 1.13.0
+- **kotlinx-datetime**: 0.9.1
+- **kotlinx-io**: 0.9.3
+- **kotlinx-coroutines**: 1.11.0
+- **Ktor**: 3.6.3
 - **OkHttp**: 4.12.0
 - **Conscrypt**: 2.5.3
-- **Demo app**: FlowMVI 3.2.1, Koin 4.2.0-beta2, Quo Vadis 0.3.4
-- **Publishing**: Dokka 2.0.0, Vanniktech Maven Publish 0.34.0
+- **Demo app**: FlowMVI 3.4.0, Koin 4.2.2, Quo Vadis 0.4.3
+- **Publishing**: Dokka 2.3.1, Vanniktech Maven Publish 0.37.0
 
 ## Repository
 - Owner: jermeyyy

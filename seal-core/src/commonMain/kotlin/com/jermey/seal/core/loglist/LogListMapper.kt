@@ -5,7 +5,7 @@ import com.jermey.seal.core.model.LogOperator
 import com.jermey.seal.core.model.LogServer
 import com.jermey.seal.core.model.LogState
 import com.jermey.seal.core.model.TemporalInterval
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 

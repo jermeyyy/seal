@@ -2,7 +2,7 @@ package com.jermey.seal.core.loglist
 
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Clock
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.test.Test

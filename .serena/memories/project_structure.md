@@ -6,7 +6,7 @@ seal/                              # Root project (name: "Seal")
 ├── settings.gradle.kts            # Module registration, repositories, TYPESAFE_PROJECT_ACCESSORS
 ├── gradle.properties              # JVM args, kotlin.code.style=official, caching
 ├── gradle/
-│   └── libs.versions.toml         # Version catalog (Kotlin 2.3.0, Compose 1.10.0, AGP 9.0.0)
+│   └── libs.versions.toml         # Version catalog (Kotlin 2.5.0, Compose 1.13.0, AGP 9.5.3)
 ├── gradlew / gradlew.bat          # Gradle wrapper
 ├── README.md                      # Full production-quality library documentation
 ├── CHANGELOG.md                   # Changelog (v0.1.0 initial release)

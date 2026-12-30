@@ -1,6 +1,6 @@
 package com.jermey.seal.core.loglist
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import java.io.File
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi

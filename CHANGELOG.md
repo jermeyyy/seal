@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 - iOS: leave server trust evaluation to the system. Previously, a certificate could be accepted without the system checks when the host was excluded from CT checks or when CT verification succeeded. This allowed self-signed, expired and wrong-host certificates that iOS would reject. Affects `certificateTransparency {}` with the Ktor Darwin engine and `UrlSessionCtHelper`.
 
+### Changed
+- Updated the toolchain and dependencies: Kotlin 2.5.0, Ktor 3.6.3, kotlinx-serialization 1.13.0, kotlinx-datetime 0.9.1, kotlinx-io 0.9.3 and kotlinx-coroutines 1.11.0.
+- **Minimum requirements for apps that use Seal:** Kotlin 2.5 (2.4 is enough for apps that only target Android or the JVM) and Android `compileSdk` 37.
+
 ## [0.2.0] - 2026-02-11
 
 ### Added

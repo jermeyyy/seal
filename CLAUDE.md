@@ -91,7 +91,7 @@ iOS demo: open `iosApp/iosApp.xcodeproj` in Xcode.
 - Kotlin official style (`kotlin.code.style=official`)
 - Base package: `com.jermey.seal`
 - JVM target: 11
-- Android: minSdk 24, compileSdk 36
+- Android: minSdk 24, compileSdk 37 (demo app 37.2)
 - Gradle Kotlin DSL with version catalog at `gradle/libs.versions.toml`
 - Typesafe project accessors enabled
 - Convention plugin `seal.publishing` in `build-logic/convention/` handles Maven Central publishing via Vanniktech
@@ -101,7 +101,7 @@ iOS demo: open `iosApp/iosApp.xcodeproj` in Xcode.
 
 ## Build Infrastructure
 
-- **Version catalog**: `gradle/libs.versions.toml` (Kotlin 2.3.0, Compose 1.10.0, AGP 9.0.0, Ktor 3.4.0)
+- **Version catalog**: `gradle/libs.versions.toml` (Kotlin 2.5.0, Compose 1.13.0, AGP 9.5.3, Ktor 3.6.3)
 - **Convention plugin**: `build-logic/convention/` — `seal.publishing.gradle.kts` applies Vanniktech Maven Publish
 - **CI**: `.github/workflows/publish-release.yml` (Maven Central publishing on GitHub Release) and `deploy-pages.yml` (docs site)
 - **Release process**: documented in `.github/prompts/release.prompt.md` — bump versions in build files + docs constants, update CHANGELOG, tag, push, create GitHub Release
