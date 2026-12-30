@@ -89,6 +89,7 @@ export default function OkHttp() {
         <ul>
           <li><Link to="/guides/ktor">Ktor Integration</Link> — For multiplatform HTTP clients</li>
           <li><Link to="/guides/custom-policies">Custom Policies</Link> — Chrome vs Apple CT policies</li>
+          <li><Link to="/guides/pinning">Certificate Pinning</Link> — Accept only the keys you list</li>
           <li><Link to="/guides/configuration">Full Configuration Reference</Link> — All options</li>
         </ul>
       </section>

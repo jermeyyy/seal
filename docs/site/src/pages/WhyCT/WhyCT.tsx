@@ -250,6 +250,12 @@ export default function WhyCT() {
             the fragility of the pinning approach.
           </p>
         </div>
+
+        <p>
+          Most of these problems come from pins that are built into the app. If you still need pinning, Seal
+          can download signed pins from your server, so you can change certificates without an app update. See{' '}
+          <Link to="/guides/pinning">Certificate Pinning</Link>.
+        </p>
       </section>
 
       {/* ── Section 4: OCSP ──────────────────────────────────────────── */}

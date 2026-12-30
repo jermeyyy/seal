@@ -18,6 +18,7 @@ export const navigationData: NavItem[] = [
       { label: 'Ktor Integration', path: '/guides/ktor' },
       { label: 'Custom Policies', path: '/guides/custom-policies' },
       { label: 'iOS Integration', path: '/guides/ios' },
+      { label: 'Certificate Pinning', path: '/guides/pinning' },
       { label: 'Configuration', path: '/guides/configuration' },
     ]
   },

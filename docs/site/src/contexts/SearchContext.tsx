@@ -62,6 +62,12 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       content: 'iOS-specific Certificate Transparency with SecTrust and URLSession'
     },
     {
+      id: 'guides-pinning',
+      title: 'Certificate Pinning',
+      route: '/guides/pinning',
+      content: 'Pin certificates with signed pins from your own server, publish pins, and rotate SSL certificates and keys'
+    },
+    {
       id: 'guides-configuration',
       title: 'Configuration',
       route: '/guides/configuration',
