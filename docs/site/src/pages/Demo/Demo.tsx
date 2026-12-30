@@ -20,7 +20,7 @@ open iosApp/iosApp.xcodeproj`
 
 const demoAppCode = `// The demo app showcases CT verification in action
 val client = HttpClient(OkHttp) {
-    install(CertificateTransparency) {
+    certificateTransparency {
         // Verify all hosts
         +"*.*"
         

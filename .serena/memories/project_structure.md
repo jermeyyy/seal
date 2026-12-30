@@ -64,11 +64,10 @@ seal/                              # Root project (name: "Seal")
 ├── seal-ktor/                     # KMP library: Ktor HttpClient plugin
 │   ├── build.gradle.kts           # KMP (android + iOS + jvm + wasmJs), explicitApi()
 │   └── src/
-│       ├── commonMain/            # CertificateTransparency plugin, installPlatformCt() expect
-│       ├── androidMain/           # installPlatformCt() actual (OkHttp)
-│       ├── jvmMain/               # installPlatformCt() actual (OkHttp)
-│       ├── iosMain/               # installPlatformCt() actual (Darwin)
-│       └── wasmJsMain/            # installPlatformCt() actual (browser-native)
+│       ├── commonMain/            # CertificateTransparency plugin (deprecated, does nothing)
+│       ├── androidMain/           # certificateTransparency {} (OkHttp)
+│       ├── jvmMain/               # certificateTransparency {} (OkHttp)
+│       └── iosMain/               # certificateTransparency {} (Darwin)
 │
 ├── composeApp/                    # Demo app — shared Compose Multiplatform UI
 │   ├── build.gradle.kts           # KMP + Compose + Serialization

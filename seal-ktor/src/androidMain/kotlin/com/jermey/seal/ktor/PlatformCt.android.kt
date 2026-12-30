@@ -1,24 +1,9 @@
 package com.jermey.seal.ktor
 
 import com.jermey.seal.jvm.okhttp.installCertificateTransparency
-import com.jermey.seal.core.config.CTConfiguration
 import com.jermey.seal.core.config.CTConfigurationBuilder
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttpConfig
-import io.ktor.client.plugins.api.ClientPluginBuilder
-
-internal actual fun installPlatformCt(
-    pluginInstance: ClientPluginBuilder<CTConfigurationBuilder>,
-    config: CTConfiguration,
-) {
-    // On Android, CT verification is handled at the OkHttp engine level via
-    // CertificateTransparencyInterceptor as a network interceptor.
-    // Ktor's abstraction layer does not expose TLS certificate details, so
-    // plugin-level hooks cannot perform certificate verification.
-    //
-    // Use the certificateTransparency {} extension on HttpClientConfig<OkHttpConfig>
-    // for automatic OkHttp integration.
-}
 
 /**
  * Install Certificate Transparency verification for a Ktor [HttpClient][io.ktor.client.HttpClient]

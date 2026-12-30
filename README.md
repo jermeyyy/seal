@@ -134,11 +134,11 @@ val client = OkHttpClient.Builder()
 ## Quick Start — Ktor
 
 ```kotlin
-import com.jermey.seal.ktor.CertificateTransparency
+import com.jermey.seal.ktor.certificateTransparency
 
 // Android / JVM Desktop (OkHttp engine)
 val client = HttpClient(OkHttp) {
-    install(CertificateTransparency) {
+    certificateTransparency {
         +"*.example.com"
         -"internal.example.com"
         failOnError = false
@@ -147,20 +147,20 @@ val client = HttpClient(OkHttp) {
 
 // iOS (Darwin engine)
 val client = HttpClient(Darwin) {
-    install(CertificateTransparency) {
+    certificateTransparency {
         +"*.example.com"
         -"internal.example.com"
         failOnError = false
     }
 }
 
-// Web (Js engine) — browser handles CT natively
-val client = HttpClient(Js) {
-    install(CertificateTransparency)
-}
+// Web (Js engine): nothing to add, the browser handles CT natively
+val client = HttpClient(Js)
 ```
 
-The Ktor plugin uses the same configuration DSL on all platforms. The underlying implementation delegates to the appropriate platform engine automatically.
+`certificateTransparency {}` takes the same options on Android, JVM Desktop and iOS. It configures the engine, so call it from platform source sets with the OkHttp or Darwin engine, not from common code.
+
+> **Upgrading from 0.1.0:** `install(CertificateTransparency) {}` never added any checks and is now a compile error. Replace it with `certificateTransparency {}`.
 
 For full guide, see [Ktor Integration](https://jermeyyy.github.io/seal/guides/ktor).
 
@@ -345,7 +345,7 @@ override fun URLSession(
 
 ### Ktor Darwin Engine
 
-For Ktor-based iOS apps, use the `CertificateTransparency` plugin with the Darwin engine — no additional iOS-specific setup required.
+For Ktor-based iOS apps, call `certificateTransparency {}` in `HttpClient(Darwin) {}`. No other iOS setup is required.
 
 For full guide, see [iOS Integration](https://jermeyyy.github.io/seal/guides/ios).
 

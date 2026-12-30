@@ -78,8 +78,8 @@ client.addInterceptor(certificateTransparencyInterceptor { })`;
 // KTOR EXAMPLES
 // ============================================================================
 
-export const ktorBasicExample = `val client = HttpClient {  // Works on Android, iOS, JVM Desktop, and Web
-    install(CertificateTransparency) {
+export const ktorBasicExample = `val client = HttpClient(OkHttp) {  // HttpClient(Darwin) on iOS
+    certificateTransparency {
         // Include all hosts by default
     }
 }
@@ -87,7 +87,7 @@ export const ktorBasicExample = `val client = HttpClient {  // Works on Android,
 val response: HttpResponse = client.get("https://www.google.com")`;
 
 export const ktorDslExample = `val client = HttpClient(OkHttp) {
-    install(CertificateTransparency) {
+    certificateTransparency {
         // Include specific hosts
         +"*.google.com"
         +"*.github.com"
@@ -105,17 +105,25 @@ export const ktorDslExample = `val client = HttpClient(OkHttp) {
     }
 }`;
 
-export const ktorMultiplatformExample = `// commonMain - same code works on all platforms
-val client = HttpClient {
-    install(CertificateTransparency) {
-        +"*.example.com"
-    }
+export const ktorMultiplatformExample = `// commonMain
+expect fun createHttpClient(): HttpClient
+
+val sealConfig: CTConfigurationBuilder.() -> Unit = {
+    +"*.example.com"
 }
 
-// The plugin automatically uses the appropriate engine:
-// - OkHttp engine on Android and JVM Desktop (with Conscrypt for SCT extraction)
-// - Darwin engine on iOS (with SecTrust for CT verification)
-// - On Web (wasmJs), CT is handled natively by the browser`;
+// androidMain and jvmMain (Conscrypt for SCT extraction)
+actual fun createHttpClient() = HttpClient(OkHttp) {
+    certificateTransparency(sealConfig)
+}
+
+// iosMain (SecTrust for CT verification)
+actual fun createHttpClient() = HttpClient(Darwin) {
+    certificateTransparency(sealConfig)
+}
+
+// wasmJsMain (CT is handled natively by the browser)
+actual fun createHttpClient() = HttpClient(Js)`;
 
 // ============================================================================
 // CUSTOM POLICIES EXAMPLES
@@ -151,8 +159,10 @@ certificateTransparencyInterceptor {
 }
 
 // Or with Ktor
-install(CertificateTransparency) {
-    policy = myPolicy
+HttpClient(OkHttp) {
+    certificateTransparency {
+        policy = myPolicy
+    }
 }`;
 
 // ============================================================================
@@ -160,10 +170,10 @@ install(CertificateTransparency) {
 // ============================================================================
 
 export const iosUrlSessionExample = `// iOS uses SecTrust for CT verification
-// The Ktor Darwin engine handles this automatically
+// Set it up on the Ktor Darwin engine
 
 val client = HttpClient(Darwin) {
-    install(CertificateTransparency) {
+    certificateTransparency {
         +"*.example.com"
         failOnError = false
     }
