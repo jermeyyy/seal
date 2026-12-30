@@ -1,24 +1,23 @@
 package com.jermey.seal.core.policy
 
+import com.jermey.seal.core.model.Origin
 import com.jermey.seal.core.model.SctVerificationResult
 import com.jermey.seal.core.model.VerificationResult
 
 /**
  * Chrome CT policy implementation.
  *
- * This policy mirrors Chrome's Certificate Transparency requirements:
- * - Certificate lifetime < 180 days → requires ≥ 2 valid SCTs
- * - Certificate lifetime ≥ 180 days → requires ≥ 3 valid SCTs
- * - **Operator diversity:** at least 1 SCT must come from a Google-operated log
- *   AND at least 1 from a non-Google log.
+ * This policy follows the SCT count and operator rules of
+ * [Chrome's CT policy](https://github.com/GoogleChrome/CertificateTransparency/blob/master/ct_policy.md).
+ * A certificate has to meet one of these on its own, because SCTs from the two routes are not added together:
  *
- * **Important:** The Google-specific operator diversity requirement means that certificates
- * with valid SCTs from multiple distinct operators—but none named "Google"—will fail.
- * This can happen for certificates that use only Let's Encrypt, DigiCert, or other
- * non-Google CT logs.
+ * - **SCTs embedded in the certificate:** valid SCTs from at least 2 distinct logs if the certificate's lifetime is
+ *   180 days or less, or from at least 3 if it is longer.
+ * - **SCTs sent in the TLS handshake** (TLS extension or stapled OCSP response): at least 2 valid SCTs, whatever the
+ *   lifetime.
  *
- * If you don't need Google-specific diversity, consider using [AppleCtPolicy] instead,
- * which requires only 2 distinct operators (of any type).
+ * In both cases, at least 2 of those SCTs must come from different log operators. Any operators count, so a Google log
+ * is not required. SCTs whose operator is unknown don't count as a distinct operator.
  *
  * @see AppleCtPolicy
  */
@@ -39,28 +38,34 @@ public class ChromeCtPolicy : CTPolicy {
             }
         }
 
-        val requiredScts = if (certificateLifetimeDays < 180) 2 else 3
+        val (embedded, handshake) = validScts.partition { it.sct.origin == Origin.EMBEDDED }
+        val embeddedFailure = findFailure(embedded, requiredLogs = if (certificateLifetimeDays <= 180) 2 else 3)
+        val handshakeFailure = findFailure(handshake, requiredLogs = 2)
 
-        if (validScts.size < requiredScts) {
-            return VerificationResult.Failure.TooFewSctsTrusted(
-                found = validScts.size,
-                required = requiredScts,
-            )
+        return when {
+            embeddedFailure == null || handshakeFailure == null -> VerificationResult.Success.Trusted(validScts)
+            embedded.isNotEmpty() -> embeddedFailure
+            else -> handshakeFailure
         }
-
-        val hasGoogle = validScts.any { it.logOperator.isGoogle() }
-        val hasNonGoogle = validScts.any { !it.logOperator.isGoogle() }
-
-        if (!hasGoogle || !hasNonGoogle) {
-            return VerificationResult.Failure.TooFewDistinctOperators(
-                found = if (hasGoogle || hasNonGoogle) 1 else 0,
-                required = 2,
-            )
-        }
-
-        return VerificationResult.Success.Trusted(validScts)
     }
 
-    private fun String?.isGoogle(): Boolean =
-        this != null && contains("Google", ignoreCase = true)
+    private fun findFailure(
+        scts: List<SctVerificationResult.Valid>,
+        requiredLogs: Int,
+    ): VerificationResult.Failure? {
+        val logs = scts.distinctBy { it.sct.logId }.size
+        val operators = scts.mapNotNull { it.logOperator }.distinct().size
+
+        return when {
+            logs < requiredLogs ->
+                VerificationResult.Failure.TooFewSctsTrusted(found = logs, required = requiredLogs)
+            operators < REQUIRED_OPERATORS ->
+                VerificationResult.Failure.TooFewDistinctOperators(found = operators, required = REQUIRED_OPERATORS)
+            else -> null
+        }
+    }
+
+    private companion object {
+        const val REQUIRED_OPERATORS = 2
+    }
 }

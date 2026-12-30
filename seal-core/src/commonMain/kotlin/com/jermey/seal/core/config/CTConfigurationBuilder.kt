@@ -47,19 +47,20 @@ public class CTConfigurationBuilder {
      * CT compliance policy. Defaults to [ChromeCtPolicy].
      *
      * Available policies:
-     * - [ChromeCtPolicy] — Requires Google + non-Google operator diversity. Strictest option.
-     * - [AppleCtPolicy] — Requires 2+ distinct operators (any). More lenient.
+     * - [ChromeCtPolicy] — Requires 2+ distinct operators. Judges embedded SCTs and SCTs from the TLS handshake
+     *   separately.
+     * - [AppleCtPolicy] — Requires 2+ distinct operators. Counts all SCTs together.
      *
      * Example: `policy = AppleCtPolicy()`
      */
     public var policy: CTPolicy = ChromeCtPolicy()
 
-    /** Use Chrome's CT policy (default). Requires Google + non-Google operator diversity. */
+    /** Use Chrome's CT policy (default). See [ChromeCtPolicy]. */
     public fun useChromePolicy() {
         policy = ChromeCtPolicy()
     }
 
-    /** Use Apple's CT policy. Requires 2+ distinct operators (any). More lenient than Chrome. */
+    /** Use Apple's CT policy. See [AppleCtPolicy]. */
     public fun useApplePolicy() {
         policy = AppleCtPolicy()
     }

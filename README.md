@@ -328,11 +328,15 @@ For full reference, see [Configuration](https://jermeyyy.github.io/seal/guides/c
 
 ## CT Policy Selection
 
-By default, Seal uses `ChromeCtPolicy`, which requires SCTs from at least one Google-operated
-log and one non-Google log. This mirrors Chrome's behavior but can be too strict for some
-certificates.
+By default, Seal uses `ChromeCtPolicy`. Both built-in policies require SCTs from at least two different log
+operators, and differ in how they count SCTs:
 
-If you encounter "Too few distinct operators" failures, you can switch to Apple's policy:
+| Policy | Lifetime ≤ 180 days | Lifetime > 180 days | SCTs sent in the TLS handshake |
+|--------|---------------------|---------------------|--------------------------------|
+| `ChromeCtPolicy` | ≥ 2 | ≥ 3 | Judged separately from embedded SCTs, ≥ 2 for any lifetime |
+| `AppleCtPolicy` | ≥ 2 | ≥ 3 | Counted together with embedded SCTs |
+
+To use Apple's policy:
 
 ```kotlin
 // Kotlin DSL
@@ -341,11 +345,6 @@ installCertificateTransparency {
 }
 ```
 
-| Policy | SCT Count (< 180 days) | SCT Count (≥ 180 days) | Operator Diversity |
-|--------|----------------------|----------------------|-------------------|
-| `ChromeCtPolicy` | ≥ 2 | ≥ 3 | 1 Google + 1 non-Google |
-| `AppleCtPolicy` | ≥ 2 | ≥ 3 | 2+ distinct (any) |
-
 ## Custom Policies
 
 Seal ships with two built-in CT policies:
@@ -353,7 +352,7 @@ Seal ships with two built-in CT policies:
 | Policy | Description |
 |--------|-------------|
 | `ChromeCtPolicy()` | Mirrors Chrome's CT requirements — SCT count depends on certificate lifetime (default) |
-| `AppleCtPolicy()` | Mirrors Apple's CT requirements — stricter operator diversity rules |
+| `AppleCtPolicy()` | Mirrors Apple's CT requirements — counts embedded and handshake SCTs together |
 
 You can implement a custom policy by implementing the `CTPolicy` interface:
 

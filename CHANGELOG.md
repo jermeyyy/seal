@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - iOS: leave server trust evaluation to the system. Previously, a certificate could be accepted without the system checks when the host was excluded from CT checks or when CT verification succeeded. This allowed self-signed, expired and wrong-host certificates that iOS would reject. Affects `certificateTransparency {}` with the Ktor Darwin engine and `UrlSessionCtHelper`.
 
 ### Fixed
+- `ChromeCtPolicy`, the default policy, now follows Chrome's current rules. Previously it required an SCT from a Google log, so valid certificates failed with "Too few distinct operators" and were refused with `failOnError = true`. Any two different log operators are now enough. It also needs 2 SCTs instead of 3 for a lifetime of exactly 180 days, judges SCTs from the TLS handshake separately from embedded ones (2 are enough for any lifetime), counts embedded SCTs from the same log once, and no longer counts an unknown operator as a distinct one.
 - Android and JVM: SCTs sent in the TLS extension are now requested and read. Previously Seal never asked the server for them and could not read them from Conscrypt's session, so only SCTs embedded in the certificate counted.
 
 ### Changed
