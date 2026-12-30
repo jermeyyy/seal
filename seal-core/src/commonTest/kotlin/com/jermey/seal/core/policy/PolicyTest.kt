@@ -18,7 +18,7 @@ class PolicyTest {
 
     // ── helpers ──────────────────────────────────────────────────────────
 
-    private fun sct(index: Int = 0): SignedCertificateTimestamp =
+    private fun sct(index: Int = 0, origin: Origin = Origin.EMBEDDED): SignedCertificateTimestamp =
         SignedCertificateTimestamp(
             version = SctVersion.V1,
             logId = LogId(ByteArray(32) { index.toByte() }),
@@ -29,11 +29,14 @@ class PolicyTest {
                 signatureAlgorithm = SignatureAlgorithm.ECDSA,
                 signature = ByteArray(64),
             ),
-            origin = Origin.EMBEDDED,
+            origin = origin,
         )
 
-    private fun valid(operator: String?, index: Int = 0): SctVerificationResult.Valid =
-        SctVerificationResult.Valid(sct(index), operator)
+    private fun valid(
+        operator: String?,
+        index: Int = 0,
+        origin: Origin = Origin.EMBEDDED,
+    ): SctVerificationResult.Valid = SctVerificationResult.Valid(sct(index, origin), operator)
 
     private fun invalid(index: Int = 0): SctVerificationResult =
         SctVerificationResult.Invalid.FailedVerification(sct(index))
@@ -102,11 +105,11 @@ class PolicyTest {
     }
 
     @Test
-    fun chromeAllGoogleOperatorsFails() {
+    fun chromeSingleOperatorFails() {
         val scts = listOf(
-            valid("Google Trust Services", 0),
-            valid("Google LLC", 1),
-            valid("GOOGLE", 2),
+            valid("Google", 0),
+            valid("Google", 1),
+            valid("Google", 2),
         )
         val result = ChromeCtPolicy().evaluate(365, scts)
         assertIs<VerificationResult.Failure.TooFewDistinctOperators>(result)
@@ -115,38 +118,73 @@ class PolicyTest {
     }
 
     @Test
-    fun chromeAllNonGoogleOperatorsFails() {
-        val scts = listOf(
-            valid("DigiCert", 0),
-            valid("Sectigo", 1),
-            valid("Let's Encrypt", 2),
-        )
-        val result = ChromeCtPolicy().evaluate(365, scts)
-        assertIs<VerificationResult.Failure.TooFewDistinctOperators>(result)
-        assertEquals(1, result.found)
-        assertEquals(2, result.required)
+    fun chromeDoesNotRequireAGoogleLog() {
+        val shortCert = listOf(valid("TrustAsia", 0), valid("Let's Encrypt", 1))
+        assertIs<VerificationResult.Success.Trusted>(ChromeCtPolicy().evaluate(90, shortCert))
+
+        val longCert = shortCert + valid("DigiCert", 2)
+        assertIs<VerificationResult.Success.Trusted>(ChromeCtPolicy().evaluate(365, longCert))
     }
 
     @Test
-    fun chromeBoundary180DaysRequires3() {
-        // exactly 180 days → ≥ 3 required (Chrome uses < 180 for 2-SCT bracket)
-        val scts = listOf(
-            valid("Google Trust Services", 0),
-            valid("DigiCert", 1),
-        )
-        val result = ChromeCtPolicy().evaluate(180, scts)
+    fun chromeBoundary180DaysRequires2() {
+        val scts = listOf(valid("Google", 0), valid("DigiCert", 1))
+        assertIs<VerificationResult.Success.Trusted>(ChromeCtPolicy().evaluate(180, scts))
+    }
+
+    @Test
+    fun chromeBoundary181DaysRequires3() {
+        val scts = listOf(valid("Google", 0), valid("DigiCert", 1))
+        val result = ChromeCtPolicy().evaluate(181, scts)
         assertIs<VerificationResult.Failure.TooFewSctsTrusted>(result)
         assertEquals(3, result.required)
     }
 
     @Test
-    fun chromeExactly179DaysRequires2() {
+    fun chromeEmbeddedSctsFromTheSameLogCountOnce() {
+        val scts = listOf(valid("Google", 0), valid("Google", 0), valid("DigiCert", 1))
+        val result = ChromeCtPolicy().evaluate(365, scts)
+        assertIs<VerificationResult.Failure.TooFewSctsTrusted>(result)
+        assertEquals(2, result.found)
+        assertEquals(3, result.required)
+    }
+
+    @Test
+    fun chromeSctsFromTheHandshakeNeedOnly2ForLongCerts() {
+        for (origin in listOf(Origin.TLS_EXTENSION, Origin.OCSP_RESPONSE)) {
+            val scts = listOf(valid("Sectigo", 0, origin), valid("DigiCert", 1, origin))
+            assertIs<VerificationResult.Success.Trusted>(ChromeCtPolicy().evaluate(365, scts), "$origin")
+        }
+    }
+
+    @Test
+    fun chromeSctsFromTheHandshakeNeed2Operators() {
         val scts = listOf(
-            valid("Google Trust Services", 0),
-            valid("DigiCert", 1),
+            valid("DigiCert", 0, Origin.TLS_EXTENSION),
+            valid("DigiCert", 1, Origin.TLS_EXTENSION),
         )
-        val result = ChromeCtPolicy().evaluate(179, scts)
-        assertIs<VerificationResult.Success.Trusted>(result)
+        val result = ChromeCtPolicy().evaluate(90, scts)
+        assertIs<VerificationResult.Failure.TooFewDistinctOperators>(result)
+        assertEquals(1, result.found)
+    }
+
+    @Test
+    fun chromeDoesNotCombineEmbeddedAndHandshakeScts() {
+        val scts = listOf(valid("Sectigo", 0), valid("DigiCert", 1, Origin.TLS_EXTENSION))
+        val result = ChromeCtPolicy().evaluate(90, scts)
+        assertIs<VerificationResult.Failure.TooFewSctsTrusted>(result)
+        assertEquals(1, result.found)
+        assertEquals(2, result.required)
+    }
+
+    @Test
+    fun chromeHandshakeSctsSatisfyThePolicyWhenEmbeddedSctsDoNot() {
+        val scts = listOf(
+            valid("Sectigo", 0),
+            valid("Sectigo", 1, Origin.TLS_EXTENSION),
+            valid("DigiCert", 2, Origin.TLS_EXTENSION),
+        )
+        assertIs<VerificationResult.Success.Trusted>(ChromeCtPolicy().evaluate(365, scts))
     }
 
     @Test
@@ -162,13 +200,11 @@ class PolicyTest {
     }
 
     @Test
-    fun chromeNullOperatorTreatedAsNonGoogle() {
-        val scts = listOf(
-            valid("Google Trust Services", 0),
-            valid(null, 1),
-        )
+    fun chromeUnknownOperatorIsNotADistinctOperator() {
+        val scts = listOf(valid("Google", 0), valid(null, 1))
         val result = ChromeCtPolicy().evaluate(90, scts)
-        assertIs<VerificationResult.Success.Trusted>(result)
+        assertIs<VerificationResult.Failure.TooFewDistinctOperators>(result)
+        assertEquals(1, result.found)
     }
 
     // ── Apple policy tests ──────────────────────────────────────────────

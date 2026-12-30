@@ -11,9 +11,8 @@ import com.jermey.seal.core.model.VerificationResult
  * - Certificate lifetime > 180 days → requires ≥ 3 valid SCTs
  * - **Operator diversity:** at least 2 SCTs must be from distinct log operators (any operators).
  *
- * Unlike [ChromeCtPolicy], this policy does **not** require a Google-specific operator.
- * It only requires that SCTs come from at least 2 different operators, regardless of who they are.
- * This makes it more lenient for certificates using non-Google CT logs.
+ * Unlike [ChromeCtPolicy], this policy counts all valid SCTs together, whether they are embedded in the certificate or
+ * sent in the TLS handshake, and applies the lifetime rule to all of them.
  *
  * @see ChromeCtPolicy
  */
