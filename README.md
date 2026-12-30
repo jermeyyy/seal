@@ -513,6 +513,9 @@ Application interceptors run before the connection is established and cannot acc
 By default (`failOnError = false`), failures are reported through the `logger` callback but the connection proceeds normally (fail-open).
 If you set `failOnError = true`, a `SSLPeerUnverifiedException` is thrown and the connection is aborted.
 
+> **Not recommended in 0.2.0:** the built-in log list is from 7 February 2026 and doesn't update itself, so with `failOnError = true`
+> your app can start refusing websites with valid certificates.
+
 </details>
 
 <details>
@@ -528,8 +531,8 @@ On **iOS** and **Web**, Conscrypt is not used.
 <details>
 <summary><strong>What if the log list is stale or unavailable?</strong></summary>
 
-Seal ships a bundled log list compiled at build time. If the network fetch fails or the cached list is stale, the bundled list is used as a fallback.
-When `failOnError = false` (default), a stale log list will not block connections.
+In 0.2.0, Seal uses the log list built into it, from 7 February 2026, unless you supply another with `logListNetworkDataSource`. It doesn't download a newer one itself, and `logListUrl` has no effect.
+As websites move to newer logs, valid certificates will start to fail the check. With the default `failOnError = false`, that is only reported and connections are not blocked.
 
 </details>
 

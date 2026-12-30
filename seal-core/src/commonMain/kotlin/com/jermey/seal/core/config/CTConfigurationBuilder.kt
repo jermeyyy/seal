@@ -65,13 +65,18 @@ public class CTConfigurationBuilder {
         policy = AppleCtPolicy()
     }
 
-    /** Whether to throw/fail on CT verification failure. Defaults to `false` (fail-open). */
+    /**
+     * Whether to throw/fail on CT verification failure. Defaults to `false` (fail-open).
+     *
+     * With the built-in log list, `true` is not recommended: that list doesn't update itself, so websites with valid
+     * certificates can start to fail as they move to newer logs.
+     */
     public var failOnError: Boolean = false
 
     /** Optional callback to log verification results. */
     public var logger: ((host: String, result: VerificationResult) -> Unit)? = null
 
-    /** URL of the CT log list JSON. Defaults to Google's V3 log list. */
+    /** Has no effect yet: Seal doesn't download this URL. To supply a log list, set [logListNetworkDataSource]. */
     public var logListUrl: String = DEFAULT_LOG_LIST_URL
 
     /** Optional custom cache for the log list. If null, an in-memory cache is used. */

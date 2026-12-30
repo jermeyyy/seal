@@ -16,25 +16,18 @@ Before starting, verify:
 
 If any check fails, stop and inform the user.
 
-## Step 1: Bump Versions in Gradle Module Build Files
+## Step 1: Bump Versions in Gradle
 
-Update `version = "..."` AND `moduleVersion.set("...")` in these 2 files:
+Update `VERSION_NAME` in `gradle.properties` (the publish workflow also sets it from the release tag), and
+`moduleVersion.set("...")`, the version shown in the API docs, in:
 
 - `seal-core/build.gradle.kts`
 - `seal-ktor/build.gradle.kts`
 
-Each file has two version strings to update:
-```
-version = "<old>" → version = "$input"
-moduleVersion.set("<old>") → moduleVersion.set("$input")
-```
+## Step 2: Leave the Documentation Site for After Publishing
 
-## Step 2: Bump Version in Documentation Site
-
-Update the version constant in `docs/site/src/data/constants.ts`:
-```
-export const LIBRARY_VERSION = '<old>' → export const LIBRARY_VERSION = '$input'
-```
+Every push to `main` publishes the site. Update `LIBRARY_VERSION` in `docs/site/src/data/constants.ts` only once the
+version is on Maven Central, or the site tells people to use a version they can't download.
 
 ## Step 3: Verify README.md
 
@@ -128,8 +121,9 @@ You can monitor the workflow at: https://github.com/jermeyyy/seal/actions/workfl
 
 | File | Change |
 |------|--------|
-| `seal-core/build.gradle.kts` | `version` and `moduleVersion` → `$input` |
-| `seal-ktor/build.gradle.kts` | `version` and `moduleVersion` → `$input` |
-| `docs/site/src/data/constants.ts` | `LIBRARY_VERSION` → `$input` |
+| `gradle.properties` | `VERSION_NAME` → `$input` |
+| `seal-core/build.gradle.kts` | `moduleVersion` → `$input` |
+| `seal-ktor/build.gradle.kts` | `moduleVersion` → `$input` |
+| `docs/site/src/data/constants.ts` | `LIBRARY_VERSION` → `$input`, after publishing |
 | `README.md` | Verified — no hardcoded versions to update |
 | `CHANGELOG.md` | New version section for `$input` |

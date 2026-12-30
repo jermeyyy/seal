@@ -19,7 +19,7 @@ data class CtCheckResult(
 
 val TEST_URLS = listOf(
     "https://certificate.transparency.dev",
-    "https://valid-isrgrootx1.letsencrypt.org",
+    "https://letsencrypt.org",
     "https://www.digicert.com",
     "https://www.sectigo.com",
     "https://www.entrust.com",
