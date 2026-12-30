@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `OkHttpClient.Builder.installCertificatePinning {}` for Android and desktop: refuses a pinned host's connection before any request is sent if no pin matches. Covers WebSockets, reused connections and unencrypted requests.
 - `UrlSessionTrustHandler` for iOS: answers URLSession's server trust challenges with certificate pinning, Certificate Transparency or both.
 - Ktor: `certificatePinning {}` for the OkHttp engine on Android and desktop and the Darwin engine on iOS. In the browser it is a compile error, because pinning isn't possible there.
+- `scripts/seal-pins.sh`: creates signing keys, computes pins and signs pin files. Needs only OpenSSL.
+- Demo app: a certificate pinning screen.
 
 ### Security
 - iOS: leave server trust evaluation to the system. Previously, a certificate could be accepted without the system checks when the host was excluded from CT checks or when CT verification succeeded. This allowed self-signed, expired and wrong-host certificates that iOS would reject. Affects `certificateTransparency {}` with the Ktor Darwin engine and `UrlSessionCtHelper`.

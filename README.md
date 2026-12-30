@@ -45,6 +45,7 @@ Seal closes this gap at the application layer.
 - **TrustManager wrapper** — `CTTrustManager` for Android and JVM Desktop
 - **Configurable policies** — built-in Chrome and Apple presets, or define your own
 - **Fail-open by default** — connections are never blocked unless you opt in
+- **Certificate pinning** — optional, with signed pins from your own server
 - **Bundled log list** — ships with an embedded CT log list so verification works offline on first launch
 - **Host filtering** — include/exclude hosts with wildcard patterns
 - **No Bouncy Castle** — lightweight, pure-Kotlin ASN.1 DER parser; platform APIs handle crypto
@@ -198,6 +199,73 @@ ConscryptInitializer.initialize()
 ```
 
 For full guide, see [OkHttp Integration](https://jermeyyy.github.io/seal/guides/okhttp).
+
+## Certificate Pinning
+
+Certificate Transparency checks that a certificate was publicly logged. Pinning goes further: your app accepts only the public keys you list, even if a certificate authority issues a certificate to someone else. Use it alone or together with CT, on Android, JVM Desktop and iOS. Browsers don't allow it.
+
+Pins are downloaded from your server, so you can change certificates without an app release. They are always signed, so someone who takes over the server still can't change them.
+
+```kotlin
+// OkHttp. With Ktor: HttpClient(OkHttp or Darwin) { certificatePinning { ... } }
+val client = OkHttpClient.Builder()
+    .installCertificatePinning {
+        +"api.example.com"
+        signingKey = "MFkwEwYHKoZIzj0C..."
+        pinServer = "https://pins.example.com/seal-pins.json"
+    }
+    .build()
+```
+
+For your own API, replace `pinServer` with lambdas. `parsePins` runs only after Seal has verified the signature, and isn't needed if the payload uses Seal's format:
+
+```kotlin
+downloadPins {
+    val response = plainClient.get("https://api.example.com/v2/security") // a client without these pins
+    SignedPins(response.bodyAsBytes(), Base64.decode(response.headers["X-Signature"]!!))
+}
+parsePins { payload -> myFormat(payload) } // returns a PinSet
+```
+
+On iOS without Ktor, pass a `CertificatePinVerifier` to `UrlSessionTrustHandler` and call its `handleChallenge` from your `URLSessionDelegate`.
+
+Without any pins, connections to pinned hosts fail. Set `bundledPins` so that the first launch works while the pin server is down, and `pinStore` to keep downloaded pins after the app stops. For a first rollout, set `reportOnly = true` and watch `logger`.
+
+### Publishing Pins
+
+[`scripts/seal-pins.sh`](scripts/seal-pins.sh) needs only `openssl`:
+
+```bash
+scripts/seal-pins.sh keygen signing.pem      # once: prints the public key for `signingKey`
+scripts/seal-pins.sh pin certificate.pem     # prints the pin of a certificate or key
+scripts/seal-pins.sh sign pins.json signing.pem > seal-pins.json
+```
+
+`pins.json` lists the pins, as standard `sha256/` or plain Base64 SHA-256 hashes of the public key:
+
+```json
+{
+  "format": 1,
+  "sequence": 1,
+  "hosts": [
+    { "host": "api.example.com", "current": ["sha256/..."], "next": ["sha256/..."] }
+  ]
+}
+```
+
+Keep `signing.pem` off the pin server. Create a second signing key, store it somewhere else and set it as `backupSigningKey`, so that you can recover if you lose the first.
+
+### Rotating Certificates
+
+A renewed certificate that keeps the same key needs no change. To change the key:
+
+1. **Before you need it**, create the next key, store it away from the server and publish its pin in `next`. Seal requires this.
+2. **Switch** the server to a certificate for the next key. Apps accept both `current` and `next`.
+3. **When every server has switched**, publish a file with the new key in `current`, another new key in `next`, and a higher `sequence`.
+
+Apps look for new pins once a day, or after the optional `refreshAfter` time, and also when no pin matches. If you lose both keys, publish a file with new pins: apps download it as soon as no pin matches. To switch pinning off for a host, publish `"enforce": false` for it.
+
+Always raise `sequence` when the pins change. Apps reject a lower number, and changed pins under the same number.
 
 ## TrustManager Integration (Android & JVM Desktop)
 
@@ -469,8 +537,8 @@ When `failOnError = false` (default), a stale log list will not block connection
 <details>
 <summary><strong>Does this library pin certificates?</strong></summary>
 
-No. Seal performs Certificate Transparency verification, not certificate pinning. CT checks that certificates were publicly logged;
-pinning restricts which certificates are accepted. They are complementary techniques.
+Only if you ask it to. Certificate Transparency checks that certificates were publicly logged, and is separate from pinning, which
+restricts which certificates are accepted. See [Certificate Pinning](#certificate-pinning).
 
 </details>
 

@@ -15,4 +15,7 @@ sealed class MainDestination : NavDestination {
         @Argument val url: String,
         @Argument val resultJson: String,
     ) : MainDestination()
+
+    @Destination(route = "main/pinning")
+    data object Pinning : MainDestination()
 }
