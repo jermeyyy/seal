@@ -21,3 +21,7 @@ node_modules/
 /seal-ktor/build
 docs/site/dist/
 docs/site/node_modules/
+
+# Claude Code
+.claude/settings.local.json
+.claude/worktrees/

@@ -19,7 +19,6 @@ Published to Maven Central under group `io.github.jermeyyy` with artifacts `seal
 
 # Module-specific tests
 ./gradlew :seal-core:allTests
-./gradlew :seal-core:testDebugUnitTest        # Android unit tests
 ./gradlew :seal-core:jvmTest                   # JVM tests
 ./gradlew :seal-core:iosSimulatorArm64Test     # iOS simulator tests
 
@@ -106,6 +105,26 @@ iOS demo: open `iosApp/iosApp.xcodeproj` in Xcode.
 - **CI**: `.github/workflows/publish-release.yml` (Maven Central publishing on GitHub Release) and `deploy-pages.yml` (docs site)
 - **Release process**: documented in `.github/prompts/release.prompt.md` — bump versions in build files + docs constants, update CHANGELOG, tag, push, create GitHub Release
 - **Docs site**: React/Vite app at `docs/site/` (`npm run dev` / `npm run build`)
+
+## Work Tracking
+
+Work items (tasks, bugs, backlog, status) are tracked in Plane, project `SEAL`, through the `plane` MCP server and the
+`plane-tasks` skill. This repository is public: never put the Plane address or key in files, commits or pull requests.
+
+## Agents
+
+Main sessions start as `architect` (`.claude/settings.json`), which plans and delegates and never writes code itself.
+
+| Agent | Model | Role |
+|---|---|---|
+| `architect` | Opus | Requirements, API decisions, plans, delegation, releases |
+| `developer-pro` / `developer` / `developer-lite` | Opus high / Opus medium / Sonnet | Implementation, by difficulty |
+| `docs-writer` | Sonnet | README, CHANGELOG, KDoc, docs site |
+| `reviewer` | Sonnet | Read-only review |
+| `explorer` | Haiku | Read-only research |
+
+Skills: `plane-tasks`, `implementation-plan`, `kmp-verify`, `kmp-testing`. Agents run Gradle through
+`.claude/scripts/gradlew-serial`. Plans live in `plans/`.
 
 ## IDE Notes
 
