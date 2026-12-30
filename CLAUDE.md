@@ -107,6 +107,11 @@ iOS demo: open `iosApp/iosApp.xcodeproj` in Xcode.
 - **Release process**: documented in `.github/prompts/release.prompt.md` — bump versions in build files + docs constants, update CHANGELOG, tag, push, create GitHub Release
 - **Docs site**: React/Vite app at `docs/site/` (`npm run dev` / `npm run build`)
 
+## Work Tracking
+
+Work items (tasks, bugs, backlog, status) are tracked in Plane, project `SEAL`, through the `plane` MCP server and the
+`plane-tasks` skill. This repository is public: never put the Plane address or key in files, commits or pull requests.
+
 ## IDE Notes
 
 - IDE may show false-positive KMP errors — **trust Gradle** build output over IDE diagnostics

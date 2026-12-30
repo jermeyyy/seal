@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "ask": [
+      "Bash(git push *)",
+      "Bash(git tag *)",
+      "Bash(git reset *)",
+      "Bash(git stash *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git restore *)",
+      "Bash(git clean *)",
+      "Bash(./gradlew clean*)",
+      "Bash(./gradlew *publish*)",
+      "Bash(gh release create *)",
+      "Bash(gh workflow run *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr merge *)"
+    ],
+    "deny": [
+      "Read(./local.properties)",
+      "Read(~/.gradle/gradle.properties)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.config/seal/plane-api-key)",
+      "Bash(./gradlew publishAndReleaseToMavenCentral*)",
+      "Bash(./gradlew *publishToMavenCentral*)"
+    ]
+  }
+}
