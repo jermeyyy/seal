@@ -82,6 +82,12 @@ export default function OkHttp() {
             Use when you need strict CT enforcement.
           </li>
         </ul>
+
+        <div className={styles.note}>
+          <p><strong>Not recommended in 0.2.0:</strong> with the built-in log list, <code>failOnError = true</code> can 
+          make your app refuse websites with valid certificates. The list is from 7 February 2026 and doesn't update 
+          itself, so websites that move to newer logs start to fail.</p>
+        </div>
       </section>
 
       <section>

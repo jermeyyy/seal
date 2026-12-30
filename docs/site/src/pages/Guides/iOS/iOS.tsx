@@ -42,7 +42,7 @@ export default function IOS() {
         </p>
         <ul>
           <li>SCT extraction from the TLS handshake is handled automatically</li>
-          <li>The CT log list is fetched and cached</li>
+          <li>SCTs are checked against the built-in CT log list</li>
           <li>Verification runs against the configured CT policy</li>
           <li>Results are reported through the logger callback</li>
         </ul>
