@@ -4,11 +4,9 @@ import com.jermey.seal.core.config.CTConfigurationBuilder
 import com.jermey.seal.core.config.ctConfiguration
 import com.jermey.seal.ios.IosCertificateTransparencyVerifier
 import com.jermey.seal.ios.urlsession.UrlSessionCtHelper
+import com.jermey.seal.ios.urlsession.UrlSessionTrustHandler
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.darwin.DarwinClientEngineConfig
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.UnsafeNumber
-import kotlinx.cinterop.convert
 
 /**
  * Install Certificate Transparency verification for a Ktor [HttpClient][io.ktor.client.HttpClient]
@@ -28,9 +26,11 @@ import kotlinx.cinterop.convert
  * }
  * ```
  *
+ * Works together with [certificatePinning], in any order. An engine `handleChallenge` set before this call runs after
+ * Seal's checks. One set later replaces them.
+ *
  * @param block DSL configuration block for CT settings.
  */
-@OptIn(ExperimentalForeignApi::class, UnsafeNumber::class)
 public fun HttpClientConfig<DarwinClientEngineConfig>.certificateTransparency(
     block: CTConfigurationBuilder.() -> Unit = {},
 ) {
@@ -39,10 +39,5 @@ public fun HttpClientConfig<DarwinClientEngineConfig>.certificateTransparency(
 
     val helper = UrlSessionCtHelper(config, verifier)
 
-    engine {
-        handleChallenge { _, _, challenge, completionHandler ->
-            val (disposition, credential) = helper.handleServerTrustChallenge(challenge)
-            completionHandler(disposition.convert(), credential)
-        }
-    }
+    engine { addTrustHandler(UrlSessionTrustHandler(ctHelper = helper)) }
 }

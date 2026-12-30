@@ -19,6 +19,7 @@ import com.jermey.quo.vadis.core.registry.ScreenRegistry
 import com.jermey.quo.vadis.core.registry.TransitionRegistry
 import com.jermey.seal.demo.ui.details.DetailsScreen
 import com.jermey.seal.demo.ui.home.HomeScreen
+import com.jermey.seal.demo.ui.pinning.PinningScreen
 import kotlin.reflect.KClass
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -46,6 +47,7 @@ object ComposeAppNavigationConfig : NavigationConfig {
             when (destination) {
                 is MainDestination.Home -> HomeScreen(navigator)
                 is MainDestination.Details -> DetailsScreen(navigator)
+                is MainDestination.Pinning -> PinningScreen(navigator)
             }
         }
 

@@ -83,6 +83,11 @@ kotlin {
     }
 }
 
+tasks.named("jvmTest") {
+    // SealPinsScriptTest runs it.
+    inputs.file(rootProject.file("scripts/seal-pins.sh"))
+}
+
 dokka {
     moduleName.set("Seal - Core")
     moduleVersion.set("0.2.0")

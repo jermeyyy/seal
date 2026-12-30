@@ -204,6 +204,13 @@ fun HomeScreen(navigator: Navigator) {
             Text(if (state.isRunning) "Running…" else "Run CT Test")
         }
 
+        TextButton(
+            onClick = { navigator.navigate(MainDestination.Pinning) },
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text("Certificate pinning demo")
+        }
+
         if (state.isRunning) {
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
