@@ -1,6 +1,7 @@
 package com.jermey.seal.core.verification
 
 import com.jermey.seal.core.crypto.CryptoVerifier
+import com.jermey.seal.core.logging.log
 import com.jermey.seal.core.loglist.LogListResult
 import com.jermey.seal.core.loglist.LogListService
 import com.jermey.seal.core.model.*
@@ -20,13 +21,22 @@ import kotlinx.datetime.toInstant
  * @param cryptoVerifier Platform-specific crypto implementation
  * @param logListService Service for obtaining the trusted log list
  * @param policy CT policy to evaluate (e.g., Chrome or Apple policy)
+ * @param debugLogger Receives a message for each verification step, or `null` for none
  */
 public class CertificateTransparencyVerifier(
     private val cryptoVerifier: CryptoVerifier,
     private val logListService: LogListService,
     private val policy: CTPolicy,
+    private val debugLogger: ((message: String) -> Unit)?,
 ) {
-    private val sctSignatureVerifier = SctSignatureVerifier(cryptoVerifier)
+    /** Creates a verifier without diagnostic messages. */
+    public constructor(
+        cryptoVerifier: CryptoVerifier,
+        logListService: LogListService,
+        policy: CTPolicy,
+    ) : this(cryptoVerifier, logListService, policy, debugLogger = null)
+
+    private val sctSignatureVerifier = SctSignatureVerifier(cryptoVerifier, debugLogger)
 
     /**
      * Verify certificate transparency compliance for a certificate chain.
@@ -52,14 +62,14 @@ public class CertificateTransparencyVerifier(
 
             // Step 1: Collect all SCTs from all sources
             val allScts = collectScts(leafCertDer, tlsExtensionSctBytes, ocspResponseSctBytes)
-            println("SealCT: Collected ${allScts.size} SCTs for verification")
+            debugLogger.log { "Collected ${allScts.size} SCTs for verification" }
 
             if (allScts.isEmpty()) {
                 return VerificationResult.Failure.NoScts
             }
 
             // Step 2: Get the trusted log list
-            val logListResult = logListService.getLogList()
+            val logListResult = logListService.getLogList(debugLogger)
             val logServers = when (logListResult) {
                 is LogListResult.Success -> {
                     if (logListResult.isStale) {
@@ -74,7 +84,7 @@ public class CertificateTransparencyVerifier(
                     )
                 }
             }
-            println("SealCT: Log list has ${logServers.size} servers")
+            debugLogger.log { "Log list has ${logServers.size} servers" }
 
             // Build a lookup map: LogId -> LogServer
             val logServersByLogId = logServers.associateBy { it.logId }
@@ -82,7 +92,7 @@ public class CertificateTransparencyVerifier(
             // Step 3: Verify each SCT against its log
             val sctResults = allScts.map { sct ->
                 verifySct(sct, logServersByLogId, leafCertDer, issuerCertDer).also {
-                    println("SealCT: SCT verification result: $it")
+                    debugLogger.log { "SCT verification result: $it" }
                 }
             }
 
@@ -95,29 +105,29 @@ public class CertificateTransparencyVerifier(
             // Log final verification summary
             val validCount = sctResults.count { it is SctVerificationResult.Valid }
             val invalidCount = sctResults.size - validCount
-            println("SealCT: === Verification Summary ===")
-            println("SealCT: Total SCTs: ${sctResults.size} (valid: $validCount, invalid: $invalidCount)")
+            debugLogger.log { "=== Verification Summary ===" }
+            debugLogger.log { "Total SCTs: ${sctResults.size} (valid: $validCount, invalid: $invalidCount)" }
             when (result) {
                 is VerificationResult.Success.Trusted ->
-                    println("SealCT: ✓ TRUSTED - CT policy satisfied with ${result.validScts.size} valid SCTs")
+                    debugLogger.log { "✓ TRUSTED - CT policy satisfied with ${result.validScts.size} valid SCTs" }
                 is VerificationResult.Success.OsVerified ->
-                    println("SealCT: ✓ OS-VERIFIED - CT confirmed by ${result.platform}")
+                    debugLogger.log { "✓ OS-VERIFIED - CT confirmed by ${result.platform}" }
                 is VerificationResult.Success.InsecureConnection ->
-                    println("SealCT: ○ SKIPPED - Insecure connection")
+                    debugLogger.log { "○ SKIPPED - Insecure connection" }
                 is VerificationResult.Success.DisabledForHost ->
-                    println("SealCT: ○ SKIPPED - Disabled for host")
+                    debugLogger.log { "○ SKIPPED - Disabled for host" }
                 is VerificationResult.Success.DisabledStaleLogList ->
-                    println("SealCT: ○ SKIPPED - Stale log list")
+                    debugLogger.log { "○ SKIPPED - Stale log list" }
                 is VerificationResult.Failure.NoScts ->
-                    println("SealCT: ✗ NOT TRUSTED - No SCTs found in certificate")
+                    debugLogger.log { "✗ NOT TRUSTED - No SCTs found in certificate" }
                 is VerificationResult.Failure.TooFewSctsTrusted ->
-                    println("SealCT: ✗ NOT TRUSTED - Too few valid SCTs: ${result.found}/${result.required}")
+                    debugLogger.log { "✗ NOT TRUSTED - Too few valid SCTs: ${result.found}/${result.required}" }
                 is VerificationResult.Failure.TooFewDistinctOperators ->
-                    println("SealCT: ✗ NOT TRUSTED - Too few distinct operators: ${result.found}/${result.required}")
+                    debugLogger.log { "✗ NOT TRUSTED - Too few distinct operators: ${result.found}/${result.required}" }
                 is VerificationResult.Failure.LogServersFailed ->
-                    println("SealCT: ✗ NOT TRUSTED - All ${result.sctResults.size} SCTs failed verification")
+                    debugLogger.log { "✗ NOT TRUSTED - All ${result.sctResults.size} SCTs failed verification" }
                 is VerificationResult.Failure.UnknownError ->
-                    println("SealCT: ✗ NOT TRUSTED - Error: ${result.cause.message}")
+                    debugLogger.log { "✗ NOT TRUSTED - Error: ${result.cause.message}" }
             }
 
             // Log individual failure reasons
@@ -129,7 +139,7 @@ public class CertificateTransparencyVerifier(
                     is SctVerificationResult.Invalid.FailedVerification -> "Signature verification failed"
                     is SctVerificationResult.Invalid.SignatureMismatch -> "Signature mismatch"
                 }
-                println("SealCT:   - SCT ${invalid.sct.logId}: $reason")
+                debugLogger.log { "  - SCT ${invalid.sct.logId}: $reason" }
             }
 
             result
@@ -150,39 +160,39 @@ public class CertificateTransparencyVerifier(
 
         // 1. Extract embedded SCTs from the leaf certificate
         try {
-            println("SealCT: Extracting embedded SCTs from leaf certificate (${leafCertDer.size} bytes)")
-            val embeddedScts = CertificateParser.extractEmbeddedScts(leafCertDer)
-            println("SealCT: Found ${embeddedScts.size} embedded SCTs")
+            debugLogger.log { "Extracting embedded SCTs from leaf certificate (${leafCertDer.size} bytes)" }
+            val embeddedScts = CertificateParser.extractEmbeddedScts(leafCertDer, debugLogger)
+            debugLogger.log { "Found ${embeddedScts.size} embedded SCTs" }
             allScts.addAll(embeddedScts)
         } catch (e: Exception) {
-            println("SealCT: Failed to extract embedded SCTs: ${e.message}")
+            debugLogger.log { "Failed to extract embedded SCTs: ${e.message}" }
         }
 
         // 2. Parse TLS extension SCTs
         if (tlsExtensionSctBytes != null && tlsExtensionSctBytes.isNotEmpty()) {
             try {
-                println("SealCT: Parsing TLS extension SCTs (${tlsExtensionSctBytes.size} bytes)")
+                debugLogger.log { "Parsing TLS extension SCTs (${tlsExtensionSctBytes.size} bytes)" }
                 val tlsScts = SctListParser.parse(tlsExtensionSctBytes, Origin.TLS_EXTENSION)
-                println("SealCT: Found ${tlsScts.size} TLS extension SCTs")
+                debugLogger.log { "Found ${tlsScts.size} TLS extension SCTs" }
                 allScts.addAll(tlsScts)
             } catch (e: Exception) {
-                println("SealCT: Failed to parse TLS extension SCTs: ${e.message}")
+                debugLogger.log { "Failed to parse TLS extension SCTs: ${e.message}" }
             }
         }
 
         // 3. Parse OCSP response SCTs
         if (ocspResponseSctBytes != null && ocspResponseSctBytes.isNotEmpty()) {
             try {
-                println("SealCT: Parsing OCSP SCTs (${ocspResponseSctBytes.size} bytes)")
+                debugLogger.log { "Parsing OCSP SCTs (${ocspResponseSctBytes.size} bytes)" }
                 val ocspScts = SctListParser.parse(ocspResponseSctBytes, Origin.OCSP_RESPONSE)
-                println("SealCT: Found ${ocspScts.size} OCSP SCTs")
+                debugLogger.log { "Found ${ocspScts.size} OCSP SCTs" }
                 allScts.addAll(ocspScts)
             } catch (e: Exception) {
-                println("SealCT: Failed to parse OCSP SCTs: ${e.message}")
+                debugLogger.log { "Failed to parse OCSP SCTs: ${e.message}" }
             }
         }
 
-        println("SealCT: Total SCTs collected: ${allScts.size}")
+        debugLogger.log { "Total SCTs collected: ${allScts.size}" }
         return allScts
     }
 
@@ -198,7 +208,7 @@ public class CertificateTransparencyVerifier(
         val logServer = logServersByLogId[sct.logId]
             ?: return SctVerificationResult.Invalid.LogNotTrusted(sct)
 
-        println("SealCT: Matched SCT to log: '${logServer.url}' (operator: ${logServer.operator}, state: ${logServer.state})")
+        debugLogger.log { "Matched SCT to log: '${logServer.url}' (operator: ${logServer.operator}, state: ${logServer.state})" }
         return sctSignatureVerifier.verify(sct, logServer, leafCertDer, issuerCertDer)
     }
 

@@ -204,6 +204,7 @@ export const configurationFullExample = `certificateTransparencyInterceptor {
                 println("❌ CT failed for \$host: \$result")
         }
     }
+    debugLogger = { message -> println("SealCT: \$message") } // off by default
     
     // Log list configuration
     logListNetworkDataSource = myLogListSource // the built-in list doesn't update itself

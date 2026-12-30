@@ -1,6 +1,8 @@
 package com.jermey.seal.jvm.okhttp
 
+import com.jermey.seal.core.config.CTConfigurationBuilder
 import com.jermey.seal.core.model.Origin
+import com.jermey.seal.core.model.VerificationResult
 import com.jermey.seal.jvm.ConscryptInitializer
 import com.jermey.seal.jvm.conscrypt.ConscryptSctExtractor
 import okhttp3.Interceptor
@@ -9,6 +11,8 @@ import okhttp3.Request
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.conscrypt.Conscrypt
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -21,6 +25,8 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /**
  * Checks that SCTs sent by a server reach Seal over a real TLS connection.
@@ -83,6 +89,49 @@ class ConscryptSctDeliveryTest {
         val received = withConnectionSocket { ConscryptSctExtractor().getRawOcspResponseData(it) }
 
         assertContentEquals(ocspResponse, received)
+    }
+
+    @Test
+    fun `debugLogger from the configuration receives verification messages`() {
+        val messages = mutableListOf<String>()
+
+        requestWithCtCheck { debugLogger = { messages += it } }
+
+        assertTrue(messages.any { it == "Found 1 TLS extension SCTs" }, "$messages")
+    }
+
+    @Test
+    fun `nothing is printed without a debugLogger`() {
+        val printed = ByteArrayOutputStream()
+        val original = System.out
+        System.setOut(PrintStream(printed, true))
+        try {
+            requestWithCtCheck {}
+        } finally {
+            System.setOut(original)
+        }
+
+        assertEquals("", printed.toString())
+    }
+
+    /** Sends a request that Seal checks, and fails if the check did not run. */
+    private fun requestWithCtCheck(configure: CTConfigurationBuilder.() -> Unit) {
+        var result: VerificationResult? = null
+        val context = SSLContext.getInstance("TLS", Conscrypt.newProvider())
+        context.init(null, arrayOf(clientCertificates.trustManager), null)
+        val client = OkHttpClient.Builder()
+            .sslSocketFactory(ConscryptCtSocketFactory(context.socketFactory), clientCertificates.trustManager)
+            .callTimeout(10, TimeUnit.SECONDS)
+            .addNetworkInterceptor(
+                certificateTransparencyInterceptor {
+                    logger = { _, checked -> result = checked }
+                    configure()
+                },
+            )
+            .build()
+        val request = Request.Builder().url("https://localhost:${serverSocket.localPort}/").build()
+        client.newCall(request).execute().use { assertEquals(200, it.code) }
+        assertIs<VerificationResult.Failure>(result)
     }
 
     /** Runs [block] on the TLS socket that OkHttp exposes to network interceptors. */

@@ -1,6 +1,7 @@
 package com.jermey.seal.core.verification
 
 import com.jermey.seal.core.crypto.CryptoVerifier
+import com.jermey.seal.core.logging.log
 import com.jermey.seal.core.model.LogState
 import com.jermey.seal.core.model.LogServer
 import com.jermey.seal.core.model.Origin
@@ -13,9 +14,12 @@ import com.jermey.seal.core.x509.TbsCertificateBuilder
  * Verifies individual SCT signatures against a log server's public key.
  * Implements the signed data reconstruction per RFC 6962 §3.2.
  */
-public class SctSignatureVerifier(
+public class SctSignatureVerifier internal constructor(
     private val cryptoVerifier: CryptoVerifier,
+    private val debugLogger: ((message: String) -> Unit)?,
 ) {
+    public constructor(cryptoVerifier: CryptoVerifier) : this(cryptoVerifier, debugLogger = null)
+
     /**
      * Verify a single SCT against a known log server.
      *
@@ -47,7 +51,7 @@ public class SctSignatureVerifier(
             }
             val signedData = buildSignedData(sct, leafCertDer, issuerCertDer, usePrecertEntry)
 
-            println("SealCT: Verifying SCT from ${sct.origin}: usePrecertEntry=$usePrecertEntry, signedData=${signedData.size} bytes, pubKey=${logServer.publicKey.size} bytes")
+            debugLogger.log { "Verifying SCT from ${sct.origin}: usePrecertEntry=$usePrecertEntry, signedData=${signedData.size} bytes, pubKey=${logServer.publicKey.size} bytes" }
 
             val verified = cryptoVerifier.verifySignature(
                 publicKeyBytes = logServer.publicKey,

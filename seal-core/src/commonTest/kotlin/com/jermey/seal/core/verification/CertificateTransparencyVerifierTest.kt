@@ -324,4 +324,36 @@ class CertificateTransparencyVerifierTest {
         // Both the TLS and OCSP SCTs should have been forwarded to the policy
         assertTrue(evaluatedCount == 2, "Expected 2 SCTs evaluated but got $evaluatedCount")
     }
+
+    @Test
+    fun debugLoggerReceivesVerificationSteps() = runTest {
+        val messages = mutableListOf<String>()
+        val verifier = CertificateTransparencyVerifier(
+            FakeCryptoVerifier(), makeLogListService(), passThroughPolicy, debugLogger = { messages += it },
+        )
+
+        verifier.verify(
+            listOf(minimalCertDer, issuerCertDer),
+            tlsExtensionSctBytes = buildSctListBytes(buildSctBytes(logId = unknownLogId)),
+        )
+
+        // One message from each place that logs: certificate parser, log list mapper, verifier.
+        assertTrue(messages.any { it.startsWith("No SCT extension found") }, "$messages")
+        assertTrue(messages.any { it.startsWith("LogListMapper mapped") }, "$messages")
+        assertTrue(messages.any { it.contains("Log not in trusted list") }, "$messages")
+    }
+
+    @Test
+    fun throwingDebugLoggerDoesNotChangeResult() = runTest {
+        val verifier = CertificateTransparencyVerifier(
+            FakeCryptoVerifier(), makeLogListService(), passThroughPolicy, debugLogger = { error("logger failed") },
+        )
+
+        val result = verifier.verify(
+            listOf(minimalCertDer, issuerCertDer),
+            tlsExtensionSctBytes = buildSctListBytes(buildSctBytes()),
+        )
+
+        assertIs<VerificationResult.Success.Trusted>(result)
+    }
 }

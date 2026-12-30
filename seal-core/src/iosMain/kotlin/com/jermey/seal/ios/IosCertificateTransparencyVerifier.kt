@@ -28,6 +28,7 @@ public class IosCertificateTransparencyVerifier(
         cryptoVerifier = createCryptoVerifier(),
         logListService = logListService,
         policy = configuration.policy,
+        debugLogger = configuration.debugLogger,
     )
 
     public suspend fun verify(secTrust: SecTrustRef, host: String): VerificationResult {

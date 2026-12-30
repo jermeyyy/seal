@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `debugLogger` in the Certificate Transparency configuration: receives diagnostic messages about each verification step, such as which SCTs were found and why one was rejected. Off by default.
+
+### Fixed
+- Certificate Transparency checks no longer print to the app's console. To see those messages again, set `debugLogger = { println("SealCT: $it") }`.
+
 ## [0.2.0] - 2026-12-30
 
 This release fixes a security problem on iOS. If your iOS app uses 0.1.0, update to this version and follow the migration guide below.

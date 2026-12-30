@@ -138,6 +138,11 @@ export default function Configuration() {
           <li><code>VerificationResult.Success</code> — CT verification passed</li>
           <li><code>VerificationResult.Failure</code> — CT verification failed with details</li>
         </ul>
+        <p>
+          To find out why a host fails, set <code>debugLogger</code>. It receives a text message for each 
+          verification step, such as which SCTs were found and why one was rejected. It is off by default, and 
+          the wording of the messages can change between releases.
+        </p>
 
         <div className={styles.note}>
           <p><strong>💡 Tip:</strong> Use logging in production to monitor CT verification 

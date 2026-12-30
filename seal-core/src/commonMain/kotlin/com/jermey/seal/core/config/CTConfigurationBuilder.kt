@@ -76,6 +76,17 @@ public class CTConfigurationBuilder {
     /** Optional callback to log verification results. */
     public var logger: ((host: String, result: VerificationResult) -> Unit)? = null
 
+    /**
+     * Optional callback for diagnostic messages about each verification step, such as which SCTs were found and why one
+     * was rejected. Defaults to `null`: the verification steps then log nothing.
+     *
+     * Use it to find out why a host fails. The wording of the messages can change in any release, so use [logger] to
+     * act on results. It can be called from several threads at once, and exceptions it throws are ignored.
+     *
+     * Example: `debugLogger = { message -> println("SealCT: $message") }`
+     */
+    public var debugLogger: ((message: String) -> Unit)? = null
+
     /** Has no effect yet: Seal doesn't download this URL. To supply a log list, set [logListNetworkDataSource]. */
     public var logListUrl: String = DEFAULT_LOG_LIST_URL
 
@@ -96,6 +107,7 @@ public class CTConfigurationBuilder {
         policy = policy,
         failOnError = failOnError,
         logger = logger,
+        debugLogger = debugLogger,
         logListUrl = logListUrl,
         logListCache = logListCache,
         logListNetworkDataSource = logListNetworkDataSource,
