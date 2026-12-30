@@ -29,10 +29,9 @@ export default function CustomPolicies() {
           requirements that Google Chrome uses for CT enforcement:
         </p>
         <ul>
-          <li>Requires SCTs from multiple independent CT logs</li>
-          <li>SCTs must come from logs that are currently trusted</li>
-          <li>Number of required SCTs depends on certificate lifetime</li>
-          <li>At least one SCT must be from a Google-operated log and one from a non-Google log</li>
+          <li>SCTs must come from at least two different log operators. Any operators count, so a Google log is not required</li>
+          <li>SCTs embedded in the certificate: at least 2 for a lifetime of up to 180 days, at least 3 for a longer one</li>
+          <li>SCTs sent in the TLS handshake: at least 2 for any lifetime, judged separately from embedded ones</li>
         </ul>
       </section>
 
@@ -40,12 +39,12 @@ export default function CustomPolicies() {
         <h2 id="apple-ct-policy">Apple CT Policy</h2>
         <p>
           The Apple CT Policy follows Apple's requirements for Certificate Transparency. 
-          Apple has its own set of trusted CT logs and verification rules:
+          Seal checks it against the same log list as the Chrome policy:
         </p>
         <ul>
-          <li>Used by Safari and Apple platforms</li>
-          <li>Has its own log diversity requirements</li>
-          <li>May have different SCT count requirements than Chrome</li>
+          <li>SCTs must come from at least two different log operators</li>
+          <li>At least 2 SCTs for a lifetime of up to 180 days, at least 3 for a longer one</li>
+          <li>Embedded SCTs and SCTs from the TLS handshake are counted together</li>
         </ul>
       </section>
 
@@ -112,13 +111,13 @@ export default function CustomPolicies() {
             </tr>
             <tr>
               <td>Log diversity</td>
-              <td>Google + non-Google</td>
-              <td>Apple requirements</td>
+              <td>2 different operators</td>
+              <td>2 different operators</td>
             </tr>
             <tr>
               <td>Lifetime-based SCT count</td>
-              <td>Yes</td>
-              <td>Yes</td>
+              <td>Embedded SCTs only</td>
+              <td>All SCTs</td>
             </tr>
           </tbody>
         </table>

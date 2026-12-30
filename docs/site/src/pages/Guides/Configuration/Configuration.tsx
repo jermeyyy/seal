@@ -97,18 +97,26 @@ export default function Configuration() {
             </tr>
           </tbody>
         </table>
+
+        <div className={styles.note}>
+          <p><strong>Not recommended in 0.2.0:</strong> with the built-in log list, <code>failOnError = true</code> can 
+          make your app refuse websites with valid certificates. The list is from 7 February 2026 and doesn't update 
+          itself, so websites that move to newer logs start to fail.</p>
+        </div>
       </section>
 
       <section>
         <h2 id="log-list">Log List Configuration</h2>
         <p>
-          Seal fetches the list of trusted CT logs to verify SCTs against. You can 
-          configure the source and caching:
+          Seal checks SCTs against a list of trusted CT logs. It uses the list built into it, 
+          from 7 February 2026, unless you supply another one:
         </p>
         <ul>
           <li>
-            <code>logListUrl</code> — URL to fetch the CT log list from. 
-            Defaults to Google's public log list.
+            <code>logListNetworkDataSource</code> — Your own source for a newer log list.
+          </li>
+          <li>
+            <code>logListUrl</code> — Has no effect in 0.2.0. Seal doesn't download this URL.
           </li>
           <li>
             <code>logListMaxAge</code> — Maximum age before refetching the log list. 

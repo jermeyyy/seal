@@ -206,7 +206,7 @@ export const configurationFullExample = `certificateTransparencyInterceptor {
     }
     
     // Log list configuration
-    logListUrl = "https://www.gstatic.com/ct/log_list/v3/log_list.json"
+    logListNetworkDataSource = myLogListSource // the built-in list doesn't update itself
     logListMaxAge = 70.days
     
     // Optional custom cache

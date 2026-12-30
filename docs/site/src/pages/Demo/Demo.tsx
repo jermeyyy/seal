@@ -111,7 +111,7 @@ export default function Demo() {
             <ul>
               <li><strong>HTTP Client:</strong> OkHttp with network interceptor</li>
               <li><strong>SCT Source:</strong> Conscrypt TLS extension extraction</li>
-              <li><strong>Log List:</strong> Fetched from Google CT log list</li>
+              <li><strong>Log List:</strong> Built into Seal</li>
               <li><strong>Verification:</strong> Pure Kotlin crypto verification</li>
             </ul>
           </div>
