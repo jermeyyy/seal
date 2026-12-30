@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * Keeps pins in a file, for Android and desktop.
@@ -23,9 +25,20 @@ public class DiskPinStore(private val directory: File) : PinStore {
         val temporary = File.createTempFile("seal-pins", ".tmp", directory)
         try {
             temporary.writeBytes(bytes)
-            if (!temporary.renameTo(file)) throw IOException("Could not save pins to $file")
+            replaceFile(temporary, file)
         } finally {
             temporary.delete()
         }
+    }
+}
+
+/** `File.renameTo` can't replace an existing file on Windows, and Android has `java.nio.file` only from API 26. */
+@Suppress("NewApi")
+private fun replaceFile(source: File, target: File) {
+    try {
+        Files.move(source.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    } catch (_: LinkageError) {
+        // Android before API 26, where renameTo does replace the target.
+        if (!source.renameTo(target)) throw IOException("Could not save pins to $target")
     }
 }

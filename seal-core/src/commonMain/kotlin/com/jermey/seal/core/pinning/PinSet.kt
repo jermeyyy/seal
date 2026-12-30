@@ -12,18 +12,21 @@ private const val SHA256_BYTES = 32
  *
  * @property sequence Version of these pins. It must grow whenever the pins change: Seal rejects a lower
  * number than it already has, so that old pins can't be replayed.
- * @property hosts The pins for each host.
+ * @param hosts The pins for each host.
  * @property refreshAfter When Seal should look for newer pins. Pins stay in force after this time.
  * If `null`, Seal looks once a day.
  * @throws IllegalArgumentException if the same host is listed twice.
  */
 public class PinSet(
     public val sequence: Long,
-    public val hosts: List<HostPins>,
+    hosts: List<HostPins>,
     public val refreshAfter: Instant? = null,
 ) {
+    /** The pins for each host. */
+    public val hosts: List<HostPins> = hosts.toList()
+
     init {
-        val names = hosts.map { it.host }
+        val names = this.hosts.map { it.host }
         require(names.size == names.toSet().size) { "A host is listed more than once" }
     }
 
@@ -90,8 +93,9 @@ private fun normalizePin(pin: String): String {
 /** Rejects patterns that could never match, such as a full URL, because their host would silently go unpinned. */
 internal fun normalizeHostPattern(pattern: String): String {
     val normalized = normalizeHost(pattern.trim())
-    val name = if (normalized == "**") "any" else normalized.removePrefix("**.").removePrefix("*.")
-    require(name.isNotEmpty() && name.none { it.isWhitespace() || it in "*/:" }) {
+    val name = if (normalized.startsWith("**.")) normalized.removePrefix("**.") else normalized.removePrefix("*.")
+    val labels = name.split('.')
+    require(normalized == "**" || labels.all { it.isNotEmpty() && it.none { c -> c.isWhitespace() || c in "*/:" } }) {
         "Not a host name or host pattern: $pattern"
     }
     return normalized

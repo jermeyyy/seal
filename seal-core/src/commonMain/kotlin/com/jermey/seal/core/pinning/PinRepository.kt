@@ -22,6 +22,7 @@ private val DEFAULT_REFRESH_INTERVAL = 1.days
 private val MIN_REFRESH_INTERVAL = 1.hours
 private val RETRY_INTERVAL = 30.seconds
 private val RETRY_INTERVAL_WITHOUT_PINS = 5.seconds
+private val STORE_TIMEOUT = 5.seconds
 
 /** @property isOld Whether newer pins are due but the last download failed. */
 internal class ActivePins(val pinSet: PinSet, val isOld: Boolean)
@@ -63,7 +64,8 @@ internal class PinRepository(
 
     private fun isDue(pins: Pins): Boolean {
         val now = clock.now()
-        val confirmedAt = pins.confirmedAt
+        // A confirmation from the future means that the clock was set back, so its time says nothing.
+        val confirmedAt = pins.confirmedAt?.also { if (it > now) return true }
         val refreshAt = pins.pinSet.refreshAfter ?: confirmedAt?.plus(DEFAULT_REFRESH_INTERVAL) ?: return true
         return now >= refreshAt && (confirmedAt == null || now >= confirmedAt + MIN_REFRESH_INTERVAL)
     }
@@ -96,14 +98,19 @@ internal class PinRepository(
     }
 
     private suspend fun tryDownload(): PinRefreshResult = try {
-        withTimeoutOrNull(configuration.downloadTimeout) {
-            val downloaded = configuration.download()
-            if (!signatureVerifier.isValid(downloaded)) {
-                PinRefreshResult.Rejected(PinRejection.BAD_SIGNATURE)
-            } else {
-                accept(Pins(downloaded, configuration.parse(downloaded.payload.copyOf()), clock.now()))
-            }
-        } ?: PinRefreshResult.Failed(IllegalStateException("Pin download took longer than ${configuration.downloadTimeout}"))
+        val downloaded = withTimeoutOrNull(configuration.downloadTimeout) {
+            val signed = configuration.download()
+            val pinSet = if (signatureVerifier.isValid(signed)) configuration.parse(signed.payload.copyOf()) else null
+            signed to pinSet
+        }
+        val (signed, pinSet) = downloaded ?: (null to null)
+        when {
+            signed == null -> PinRefreshResult.Failed(
+                IllegalStateException("Pin download took longer than ${configuration.downloadTimeout}"),
+            )
+            pinSet == null -> PinRefreshResult.Rejected(PinRejection.BAD_SIGNATURE)
+            else -> accept(Pins(signed, pinSet, clock.now()))
+        }
     } catch (e: CancellationException) {
         // The caller was cancelled, or a timeout inside a user's lambda fired. Only the first one is passed on.
         currentCoroutineContext().ensureActive()
@@ -123,7 +130,9 @@ internal class PinRepository(
             }
         }
         pins.value = new
-        runCatchingUserCode { configuration.pinStore.write(encode(new.signed, clock.now())) }
+        runCatchingUserCode {
+            withTimeoutOrNull(STORE_TIMEOUT) { configuration.pinStore.write(encode(new.signed, clock.now())) }
+        }
         return if (old != null && new.signed.payload.contentEquals(old.signed.payload)) {
             PinRefreshResult.Unchanged
         } else {

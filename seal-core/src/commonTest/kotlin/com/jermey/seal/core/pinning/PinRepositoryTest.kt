@@ -256,4 +256,24 @@ class PinRepositoryTest {
         runCurrent()
         assertEquals(3, downloads, "an unchanged file must not be downloaded on every connection")
     }
+
+    @Test
+    fun hangingStoreDoesNotTurnAnUpdateIntoAFailure() = runTest {
+        val hanging = object : PinStore {
+            override suspend fun read(): ByteArray? = null
+            override suspend fun write(bytes: ByteArray) = awaitCancellation()
+        }
+        assertEquals(1, repo { pinStore = hanging }.current()?.pinSet?.sequence)
+        assertEquals(PinRefreshResult.Updated(1), refreshes.single())
+    }
+
+    @Test
+    fun refreshesWhenTheClockWasSetBack() = runTest {
+        val repo = repo()
+        repo.current()
+        clock.time -= 1000.hours
+        repo.current()
+        runCurrent()
+        assertEquals(2, downloads)
+    }
 }

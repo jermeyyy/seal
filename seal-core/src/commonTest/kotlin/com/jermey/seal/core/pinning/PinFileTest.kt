@@ -46,4 +46,15 @@ class PinFileTest {
         val payload = """{"format":1,"sequence":1,"hosts":[{"host":"$HOST","current":["${fakePin("a")}"]}]}"""
         assertFailsWith<IllegalArgumentException> { PinFile.parsePayload(payload.encodeToByteArray()) }
     }
+
+    @Test
+    fun laterChangesToTheBuffersDoNotReachSignedPins() {
+        val payload = byteArrayOf(1)
+        val signature = byteArrayOf(2)
+        val signed = SignedPins(payload, signature)
+        payload[0] = 9
+        signature[0] = 9
+        assertContentEquals(byteArrayOf(1), signed.payload)
+        assertContentEquals(byteArrayOf(2), signed.signature)
+    }
 }

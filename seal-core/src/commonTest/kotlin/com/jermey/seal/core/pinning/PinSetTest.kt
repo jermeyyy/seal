@@ -51,4 +51,23 @@ class PinSetTest {
         assertEquals(deep, set.pinsFor("a.b.example.com"))
         assertNull(set.pinsFor("example.org"))
     }
+
+    @Test
+    fun rejectsPatternsThatCouldNeverMatch() {
+        listOf(
+            "", "*", ".example.com", "**.*.example.com", "*.*.example.com", "*..example.com", "a..example.com",
+            "api.*.com", "https://api.example.com", "api.example.com:443", "api.example.com..",
+        ).forEach { bad -> assertFailsWith<IllegalArgumentException>(bad) { HostPins(bad, listOf(a), listOf(b)) } }
+        listOf("**", "*.example.com", "**.example.com", "API.example.com.", "localhost").forEach {
+            HostPins(it, listOf(a), listOf(b))
+        }
+    }
+
+    @Test
+    fun laterChangesToTheHostListDoNotReachThePinSet() {
+        val hosts = mutableListOf(HostPins(HOST, listOf(a), listOf(b)))
+        val set = PinSet(1, hosts)
+        hosts.clear()
+        assertEquals(1, set.hosts.size)
+    }
 }
