@@ -43,7 +43,7 @@ kotlin {
 
 dokka {
     moduleName.set("Seal - Android")
-    moduleVersion.set("0.1.0")
+    moduleVersion.set("0.1.1")
 
     dokkaPublications.html {
         outputDirectory.set(layout.buildDirectory.dir("dokka/html"))

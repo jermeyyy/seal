@@ -13,11 +13,8 @@ import kotlinx.cinterop.UnsafeNumber
 import kotlinx.cinterop.convert
 import kotlinx.coroutines.runBlocking
 import platform.Foundation.NSURLAuthenticationMethodServerTrust
-import platform.Foundation.NSURLCredential
 import platform.Foundation.NSURLSessionAuthChallengeCancelAuthenticationChallenge
 import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
-import platform.Foundation.NSURLSessionAuthChallengeUseCredential
-import platform.Foundation.credentialForTrust
 import platform.Foundation.serverTrust
 import platform.Security.SecTrustRef
 
@@ -99,10 +96,10 @@ public fun HttpClientConfig<DarwinClientEngineConfig>.certificateTransparency(
 
             when {
                 result is VerificationResult.Success -> {
-                    // CT verification passed — accept the server trust
+                    // CT is an additional check: let the system evaluate the server trust itself.
                     completionHandler(
-                        NSURLSessionAuthChallengeUseCredential.convert(),
-                        NSURLCredential.credentialForTrust(serverTrust),
+                        NSURLSessionAuthChallengePerformDefaultHandling.convert(),
+                        null,
                     )
                 }
                 result is VerificationResult.Failure && config.failOnError -> {

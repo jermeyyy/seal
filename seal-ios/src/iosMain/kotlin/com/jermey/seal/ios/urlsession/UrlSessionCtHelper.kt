@@ -11,8 +11,6 @@ import platform.Foundation.NSURLCredential
 import platform.Foundation.NSURLSessionAuthChallengeDisposition
 import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
 import platform.Foundation.NSURLSessionAuthChallengeCancelAuthenticationChallenge
-import platform.Foundation.NSURLSessionAuthChallengeUseCredential
-import platform.Foundation.credentialForTrust
 import platform.Foundation.serverTrust
 import platform.Security.SecTrustRef
 
@@ -74,8 +72,8 @@ public class UrlSessionCtHelper(
 
         return when (result) {
             is VerificationResult.Success -> {
-                // CT verification passed — accept the connection with the server trust credential
-                NSURLSessionAuthChallengeUseCredential to NSURLCredential.credentialForTrust(serverTrust)
+                // CT is an additional check: let the system evaluate the server trust itself.
+                NSURLSessionAuthChallengePerformDefaultHandling to null
             }
             is VerificationResult.Failure -> {
                 if (configuration.failOnError) {
