@@ -16,7 +16,7 @@
 
 ## Naming Conventions
 - Standard Kotlin naming: `PascalCase` for classes, `camelCase` for functions/properties
-- `expect`/`actual` pattern for platform-specific code (CryptoVerifier, ResourceLoader, DiskLogListCache, installPlatformCt)
+- `expect`/`actual` pattern for platform-specific code (CryptoVerifier, ResourceLoader, DiskLogListCache)
 - Sealed class hierarchies for result types (`VerificationResult`, `SctVerificationResult`, `LogListResult`)
 - DSL builder pattern for configuration (`ctConfiguration {}`, `certificateTransparencyInterceptor {}`, `installCertificateTransparency {}`)
 - `fun interface` for policy abstraction (`CTPolicy`)

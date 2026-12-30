@@ -38,7 +38,7 @@ export default function IOS() {
       <section>
         <h2 id="automatic-features">What Works Automatically</h2>
         <p>
-          When you install the <code>CertificateTransparency</code> plugin with the Darwin engine:
+          When you call <code>certificateTransparency</code> with the Darwin engine:
         </p>
         <ul>
           <li>SCT extraction from the TLS handshake is handled automatically</li>
