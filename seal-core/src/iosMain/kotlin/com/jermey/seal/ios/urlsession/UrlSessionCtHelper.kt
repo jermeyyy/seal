@@ -28,22 +28,15 @@ public class UrlSessionCtHelper(
             return NSURLSessionAuthChallengePerformDefaultHandling to null
         }
 
-        val serverTrust: SecTrustRef = protectionSpace.serverTrust ?: run {
-            return if (configuration.failOnError) {
-                NSURLSessionAuthChallengeCancelAuthenticationChallenge to null
-            } else {
-                NSURLSessionAuthChallengePerformDefaultHandling to null
-            }
-        }
-
-        val host = protectionSpace.host
-
-        val result = runBlocking {
-            verifier.verify(serverTrust, host)
-        }
-
-        return dispositionFor(result, configuration.failOnError) to null
+        return runBlocking { check(protectionSpace.serverTrust, protectionSpace.host) } to null
     }
+
+    internal suspend fun check(serverTrust: SecTrustRef?, host: String): NSURLSessionAuthChallengeDisposition =
+        when {
+            serverTrust != null -> dispositionFor(verifier.verify(serverTrust, host), configuration.failOnError)
+            configuration.failOnError -> NSURLSessionAuthChallengeCancelAuthenticationChallenge
+            else -> NSURLSessionAuthChallengePerformDefaultHandling
+        }
 }
 
 /**
