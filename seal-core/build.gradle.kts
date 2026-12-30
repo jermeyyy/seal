@@ -62,6 +62,7 @@ kotlin {
                 implementation(libs.kotlin.test)
                 implementation(libs.kotlin.testJunit)
                 implementation(libs.okhttp.mockwebserver)
+                implementation(libs.okhttp.tls)
                 implementation(libs.kotlinx.coroutines.test)
             }
         }
