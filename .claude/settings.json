@@ -1,5 +1,9 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "agent": "architect",
+  "worktree": {
+    "baseRef": "head"
+  },
   "permissions": {
     "ask": [
       "Bash(git push *)",
@@ -15,15 +19,24 @@
       "Bash(gh release create *)",
       "Bash(gh workflow run *)",
       "Bash(gh pr create *)",
-      "Bash(gh pr merge *)"
+      "Bash(gh pr merge *)",
+      "Bash(.claude/scripts/gradlew-serial clean*)",
+      "Bash(.claude/scripts/gradlew-serial *publish*)"
     ],
     "deny": [
+      "Agent(fork)",
+      "Agent(general-purpose)",
+      "Agent(claude)",
+      "Agent(Explore)",
+      "Agent(Plan)",
+      "Agent(architect)",
       "Read(./local.properties)",
       "Read(~/.gradle/gradle.properties)",
       "Read(~/.gnupg/**)",
       "Read(~/.config/seal/plane-api-key)",
       "Bash(./gradlew publishAndReleaseToMavenCentral*)",
-      "Bash(./gradlew *publishToMavenCentral*)"
+      "Bash(./gradlew *publishToMavenCentral*)",
+      "Bash(.claude/scripts/gradlew-serial *MavenCentral*)"
     ]
   }
 }

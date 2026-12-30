@@ -32,8 +32,8 @@ logging, and carry on with the work. Never ask for the API key in chat, and neve
 
 ## Who does what
 
-The main session creates and updates work items. Subagents don't write to Plane: they report bugs and follow-ups in their
-result, and the main session records them.
+The **architect** (main session) creates and updates work items. Workers don't write to Plane: they report bugs and
+follow-ups in their result, and the architect records them.
 
 ## When to create or update
 
@@ -41,7 +41,7 @@ result, and the main session records them.
 - **A plan is approved:** create one work item per plan phase, or per task when the user wants that detail. Link the plan
   file. The plan in `plans/` stays the source of truth for details; don't copy it all over.
 - **Work starts or ends:** move the item to In Progress, then to Done. Done needs the acceptance criteria met and
-  the Gradle tests for the changed modules green; add a short comment with the commit or PR and the verification result.
+  the `kmp-verify` steps green; add a short comment with the commit or PR and the verification result.
 - **A bug or follow-up turns up** that won't be fixed now: create a Backlog item, and mention it to the user.
 
 Search for an existing item first, so there are no duplicates. Creating and updating items in this project needs no extra
