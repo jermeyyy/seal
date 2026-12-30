@@ -6,6 +6,7 @@ import com.jermey.seal.core.parser.OcspResponseParser
 import com.jermey.seal.core.parser.SctListParser
 import com.jermey.seal.jvm.ConscryptInitializer
 import org.conscrypt.Conscrypt
+import java.lang.reflect.Method
 import java.util.logging.Level
 import java.util.logging.Logger
 import javax.net.ssl.SSLSession
@@ -80,7 +81,7 @@ internal class ConscryptSctExtractor {
 
     private fun getSctData(session: SSLSession): ByteArray? {
         return try {
-            val method = session.javaClass.getMethod("getPeerSignedCertificateTimestamp")
+            val method = session.publicMethod("getPeerSignedCertificateTimestamp")
             val result = method.invoke(session) as? ByteArray
             logger.fine("getPeerSignedCertificateTimestamp returned: ${result?.size ?: "null"} bytes")
             result
@@ -93,10 +94,14 @@ internal class ConscryptSctExtractor {
     @Suppress("UNCHECKED_CAST")
     private fun getOcspResponses(session: SSLSession): List<ByteArray>? {
         return try {
-            val method = session.javaClass.getMethod("getStatusResponses")
+            val method = session.publicMethod("getStatusResponses")
             method.invoke(session) as? List<ByteArray>
         } catch (_: Exception) {
             null
         }
     }
+
+    /** Conscrypt's session classes are package-private, so even their public methods need `isAccessible`. */
+    private fun SSLSession.publicMethod(name: String): Method =
+        javaClass.getMethod(name).apply { isAccessible = true }
 }

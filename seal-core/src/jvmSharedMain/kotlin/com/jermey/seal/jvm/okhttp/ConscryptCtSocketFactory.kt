@@ -47,29 +47,42 @@ internal class ConscryptCtSocketFactory(
         return sslSocket
     }
 
+    /**
+     * Makes the TLS handshake ask the server for SCTs. Conscrypt has no public API for this.
+     *
+     * Despite its name, `setCTVerificationEnabled` only adds the SCT extension to the ClientHello.
+     * It doesn't make Conscrypt verify or enforce CT.
+     */
     private fun enableCt(socket: Socket) {
         if (!ConscryptInitializer.isAvailable) return
         if (socket !is SSLSocket || !Conscrypt.isConscrypt(socket)) return
         try {
-            val sslParamsField = findField(socket.javaClass, "sslParameters")
-            if (sslParamsField != null) {
-                sslParamsField.isAccessible = true
-                val sslParams = sslParamsField.get(socket)
-                if (sslParams != null) {
-                    val setMethod = sslParams.javaClass.getDeclaredMethod(
-                        "setSignedCertTimestamps",
-                        Boolean::class.javaPrimitiveType,
-                    )
-                    setMethod.isAccessible = true
-                    setMethod.invoke(sslParams, true)
-                    logger.fine("Enabled SCT extension request on Conscrypt socket")
-                    return
-                }
+            val sslParams = findSslParameters(socket)
+            if (sslParams == null) {
+                logger.warning("Could not find sslParameters field on ${socket.javaClass.name}")
+                return
             }
-            logger.warning("Could not find sslParameters field on ${socket.javaClass.name}")
+            val setMethod = sslParams.javaClass.getDeclaredMethod(
+                "setCTVerificationEnabled",
+                Boolean::class.javaPrimitiveType,
+            )
+            setMethod.isAccessible = true
+            setMethod.invoke(sslParams, true)
+            logger.fine("Enabled SCT extension request on Conscrypt socket")
         } catch (e: Exception) {
             logger.warning("Failed to enable CT on Conscrypt socket: ${e.message}")
         }
+    }
+
+    /** Engine-based sockets, the default, keep the parameters in their engine. */
+    private fun findSslParameters(socket: SSLSocket): Any? =
+        readField(socket, "sslParameters")
+            ?: readField(socket, "engine")?.let { readField(it, "sslParameters") }
+
+    private fun readField(target: Any, name: String): Any? {
+        val field = findField(target.javaClass, name) ?: return null
+        field.isAccessible = true
+        return field.get(target)
     }
 
     private fun findField(clazz: Class<*>, name: String): java.lang.reflect.Field? {
