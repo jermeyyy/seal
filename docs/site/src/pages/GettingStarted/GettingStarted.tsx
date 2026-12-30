@@ -51,7 +51,7 @@ export default function GettingStarted() {
       <section>
         <h2 id="quick-start-ktor">Quick Start with Ktor</h2>
         <p>
-          For Kotlin Multiplatform projects using Ktor, install the CT plugin:
+          For Kotlin Multiplatform projects using Ktor, set up CT on the engine of each platform:
         </p>
         <CodeBlock code={ktorBasicExample} language="kotlin" title="Ktor Setup" />
       </section>

@@ -81,7 +81,7 @@ iOS demo: open `iosApp/iosApp.xcodeproj` in Xcode.
 - **Pure Kotlin ASN.1 parser** — no Bouncy Castle dependency, works in commonMain
 - **Bundled log list** — embedded fallback for offline operation
 - **Lenient JSON parsing** — always `ignoreUnknownKeys = true`
-- **`expect`/`actual` pattern** for platform-specific code: `CryptoVerifier`, `ResourceLoader`, `DiskLogListCache`, `installPlatformCt`
+- **`expect`/`actual` pattern** for platform-specific code: `CryptoVerifier`, `ResourceLoader`, `DiskLogListCache`
 - **DSL builder pattern** for configuration: `ctConfiguration {}`, `certificateTransparencyInterceptor {}`, `installCertificateTransparency {}`
 - **Sealed class hierarchies** for result types: `VerificationResult`, `SctVerificationResult`, `LogListResult`
 

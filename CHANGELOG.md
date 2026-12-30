@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android and JVM: SCTs sent in the TLS extension are now requested and read. Previously Seal never asked the server for them and could not read them from Conscrypt's session, so only SCTs embedded in the certificate counted.
 
 ### Changed
+- **BREAKING:** Ktor: `install(CertificateTransparency)` is now a compile error. It never added any checks, on any platform, also in 0.1.0. Use `certificateTransparency {}` with the OkHttp or Darwin engine instead, from platform code. It takes the same options.
 - Updated the toolchain and dependencies: Kotlin 2.5.0, Ktor 3.6.3, OkHttp 5.5.1, Conscrypt 2.10.0, kotlinx-serialization 1.13.0, kotlinx-datetime 0.9.1, kotlinx-io 0.9.3 and kotlinx-coroutines 1.11.0.
 - **Minimum requirements for apps that use Seal:** Kotlin 2.5 (2.4 is enough for apps that only target Android or the JVM) and Android `compileSdk` 37.
 

@@ -108,7 +108,7 @@ export default function Home() {
         <div className={styles.callout}>
           <div>
             <strong>Tip:</strong> Use <code>seal-ktor</code> for multiplatform projects — it provides 
-            a unified API that works on Android, iOS, JVM Desktop, and Web.
+            the same options on Android, iOS, and JVM Desktop. On the Web, the browser handles CT.
           </div>
         </div>
       </section>
@@ -129,7 +129,7 @@ export default function Home() {
 
           <div className={styles.step}>
             <h3>Option 2: Ktor (Multiplatform)</h3>
-            <p>Install the CT plugin on your Ktor client:</p>
+            <p>Set up CT on your Ktor client:</p>
             <CodeBlock code={ktorBasicExample} language="kotlin" title="Ktor Setup" />
           </div>
         </div>

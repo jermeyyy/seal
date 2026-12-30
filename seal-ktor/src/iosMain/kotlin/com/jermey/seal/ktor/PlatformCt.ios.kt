@@ -1,28 +1,14 @@
 package com.jermey.seal.ktor
 
-import com.jermey.seal.core.config.CTConfiguration
 import com.jermey.seal.core.config.CTConfigurationBuilder
 import com.jermey.seal.core.config.ctConfiguration
 import com.jermey.seal.ios.IosCertificateTransparencyVerifier
 import com.jermey.seal.ios.urlsession.UrlSessionCtHelper
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.darwin.DarwinClientEngineConfig
-import io.ktor.client.plugins.api.ClientPluginBuilder
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UnsafeNumber
 import kotlinx.cinterop.convert
-
-internal actual fun installPlatformCt(
-    pluginInstance: ClientPluginBuilder<CTConfigurationBuilder>,
-    config: CTConfiguration,
-) {
-    // On iOS, CT verification is handled at the Darwin engine level via
-    // handleChallenge for server trust evaluation.
-    // Ktor's abstraction layer does not expose SecTrust objects through plugin hooks.
-    //
-    // Use the certificateTransparency {} extension on HttpClientConfig<DarwinClientEngineConfig>
-    // for automatic Darwin engine integration.
-}
 
 /**
  * Install Certificate Transparency verification for a Ktor [HttpClient][io.ktor.client.HttpClient]
