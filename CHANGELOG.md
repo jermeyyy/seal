@@ -8,9 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Dynamic certificate pinning, shared part (`com.jermey.seal.core.pinning`): download signed pins from your own API with the `downloadPins` and `parsePins` lambdas, or from a file in the built-in format with `pinServer`, and check certificate chains against them with `CertificatePinVerifier`. Ktor doesn't use it yet.
+- Dynamic certificate pinning, shared part (`com.jermey.seal.core.pinning`): download signed pins from your own API with the `downloadPins` and `parsePins` lambdas, or from a file in the built-in format with `pinServer`, and check certificate chains against them with `CertificatePinVerifier`.
 - `OkHttpClient.Builder.installCertificatePinning {}` for Android and desktop: refuses a pinned host's connection before any request is sent if no pin matches. Covers WebSockets, reused connections and unencrypted requests.
 - `UrlSessionTrustHandler` for iOS: answers URLSession's server trust challenges with certificate pinning, Certificate Transparency or both.
+- Ktor: `certificatePinning {}` for the OkHttp engine on Android and desktop and the Darwin engine on iOS. In the browser it is a compile error, because pinning isn't possible there.
 
 ### Security
 - iOS: leave server trust evaluation to the system. Previously, a certificate could be accepted without the system checks when the host was excluded from CT checks or when CT verification succeeded. This allowed self-signed, expired and wrong-host certificates that iOS would reject. Affects `certificateTransparency {}` with the Ktor Darwin engine and `UrlSessionCtHelper`.
@@ -19,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Android and JVM: SCTs sent in the TLS extension are now requested and read. Previously Seal never asked the server for them and could not read them from Conscrypt's session, so only SCTs embedded in the certificate counted.
 
 ### Changed
+- iOS with Ktor: `certificateTransparency {}` keeps an engine `handleChallenge` that was set before it, and runs it after Seal's checks. Previously it replaced that handler.
 - **BREAKING:** Ktor: `install(CertificateTransparency)` is now a compile error. It never added any checks, on any platform, also in 0.1.0. Use `certificateTransparency {}` with the OkHttp or Darwin engine instead, from platform code. It takes the same options.
 - Updated the toolchain and dependencies: Kotlin 2.5.0, Ktor 3.6.3, OkHttp 5.5.1, Conscrypt 2.10.0, kotlinx-serialization 1.13.0, kotlinx-datetime 0.9.1, kotlinx-io 0.9.3 and kotlinx-coroutines 1.11.0.
 - **Minimum requirements for apps that use Seal:** Kotlin 2.5 (2.4 is enough for apps that only target Android or the JVM) and Android `compileSdk` 37.
