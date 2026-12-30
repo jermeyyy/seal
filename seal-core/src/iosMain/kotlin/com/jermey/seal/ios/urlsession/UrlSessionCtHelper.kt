@@ -11,8 +11,6 @@ import platform.Foundation.NSURLCredential
 import platform.Foundation.NSURLSessionAuthChallengeDisposition
 import platform.Foundation.NSURLSessionAuthChallengePerformDefaultHandling
 import platform.Foundation.NSURLSessionAuthChallengeCancelAuthenticationChallenge
-import platform.Foundation.NSURLSessionAuthChallengeUseCredential
-import platform.Foundation.credentialForTrust
 import platform.Foundation.serverTrust
 import platform.Security.SecTrustRef
 
@@ -44,17 +42,23 @@ public class UrlSessionCtHelper(
             verifier.verify(serverTrust, host)
         }
 
-        return when (result) {
-            is VerificationResult.Success -> {
-                NSURLSessionAuthChallengeUseCredential to NSURLCredential.credentialForTrust(serverTrust)
-            }
-            is VerificationResult.Failure -> {
-                if (configuration.failOnError) {
-                    NSURLSessionAuthChallengeCancelAuthenticationChallenge to null
-                } else {
-                    NSURLSessionAuthChallengePerformDefaultHandling to null
-                }
-            }
-        }
+        return dispositionFor(result, configuration.failOnError) to null
     }
 }
+
+/**
+ * Maps a CT result to a challenge disposition.
+ *
+ * CT is an additional check and never replaces certificate validation, so a connection that
+ * may proceed is handed back to the system, which evaluates the server trust itself.
+ * Answering with a credential for the unevaluated trust would skip that evaluation.
+ */
+internal fun dispositionFor(
+    result: VerificationResult,
+    failOnError: Boolean,
+): NSURLSessionAuthChallengeDisposition =
+    if (result is VerificationResult.Failure && failOnError) {
+        NSURLSessionAuthChallengeCancelAuthenticationChallenge
+    } else {
+        NSURLSessionAuthChallengePerformDefaultHandling
+    }
