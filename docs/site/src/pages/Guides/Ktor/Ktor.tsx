@@ -101,6 +101,7 @@ export default function Ktor() {
         <ul>
           <li><Link to="/guides/okhttp">OkHttp Integration</Link> — Direct OkHttp interceptor usage</li>
           <li><Link to="/guides/ios">iOS Integration</Link> — iOS-specific details</li>
+          <li><Link to="/guides/pinning">Certificate Pinning</Link> — Accept only the keys you list</li>
           <li><Link to="/guides/configuration">Configuration Reference</Link> — All available options</li>
         </ul>
       </section>

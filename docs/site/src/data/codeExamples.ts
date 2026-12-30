@@ -213,6 +213,64 @@ export const configurationFullExample = `certificateTransparencyInterceptor {
     logListCache = myCustomCache
 }`;
 
+// ============================================================================
+// CERTIFICATE PINNING EXAMPLES
+// ============================================================================
+
+export const pinningOkHttpExample = `val client = OkHttpClient.Builder()
+    .installCertificatePinning {
+        +"api.example.com"
+        signingKey = "MFkwEwYHKoZIzj0C..."
+        pinServer = "https://pins.example.com/seal-pins.json"
+    }
+    .build()`;
+
+export const pinningKtorExample = `val client = HttpClient(OkHttp) {  // HttpClient(Darwin) on iOS
+    certificatePinning {
+        +"api.example.com"
+        signingKey = "MFkwEwYHKoZIzj0C..."
+        pinServer = "https://pins.example.com/seal-pins.json"
+    }
+    certificateTransparency { failOnError = true }  // optional
+}`;
+
+export const pinningSwiftExample = `// trustHandler is a UrlSessionTrustHandler with your CertificatePinVerifier
+func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+    trustHandler.handleChallenge(challenge: challenge, completionHandler: completionHandler)
+}`;
+
+export const pinningOwnApiExample = `certificatePinning {
+    +"api.example.com"
+    signingKey = "MFkwEwYHKoZIzj0C..."
+
+    downloadPins {
+        // plainClient must not use these pins itself
+        val response = plainClient.get("https://api.example.com/v2/security")
+        SignedPins(response.bodyAsBytes(), Base64.decode(response.headers["X-Signature"]!!))
+    }
+    // Runs only after Seal has verified the signature
+    parsePins { payload ->
+        val config = Json.decodeFromString<MyConfig>(payload.decodeToString())
+        PinSet(
+            sequence = config.version,
+            hosts = listOf(HostPins("api.example.com", current = config.pins, next = config.nextPins)),
+        )
+    }
+}`;
+
+export const pinningScriptExample = `scripts/seal-pins.sh keygen signing.pem      # once: prints the public key for signingKey
+scripts/seal-pins.sh pin certificate.pem     # prints the pin of a certificate or key
+scripts/seal-pins.sh sign pins.json signing.pem > seal-pins.json`;
+
+export const pinningFileExample = `{
+  "format": 1,
+  "sequence": 1,
+  "hosts": [
+    { "host": "api.example.com", "current": ["sha256/..."], "next": ["sha256/..."] }
+  ]
+}`;
+
 // Type for code example keys
 export type CodeExampleKey = keyof typeof codeExamples;
 
@@ -231,4 +289,10 @@ export const codeExamples = {
   customPolicyUsageExample,
   iosUrlSessionExample,
   configurationFullExample,
+  pinningOkHttpExample,
+  pinningKtorExample,
+  pinningSwiftExample,
+  pinningOwnApiExample,
+  pinningScriptExample,
+  pinningFileExample,
 } as const;

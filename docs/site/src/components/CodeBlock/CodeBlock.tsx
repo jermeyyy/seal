@@ -5,6 +5,8 @@ import javascript from 'highlight.js/lib/languages/javascript'
 import typescript from 'highlight.js/lib/languages/typescript'
 import bash from 'highlight.js/lib/languages/bash'
 import xml from 'highlight.js/lib/languages/xml'
+import swift from 'highlight.js/lib/languages/swift'
+import json from 'highlight.js/lib/languages/json'
 import styles from './CodeBlock.module.css'
 import './codeblock-theme.css'
 
@@ -14,6 +16,8 @@ hljs.registerLanguage('javascript', javascript)
 hljs.registerLanguage('typescript', typescript)
 hljs.registerLanguage('bash', bash)
 hljs.registerLanguage('xml', xml)
+hljs.registerLanguage('swift', swift)
+hljs.registerLanguage('json', json)
 
 interface CodeBlockProps {
   code: string

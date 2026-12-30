@@ -75,6 +75,7 @@ export default function IOS() {
         <h2 id="next-steps">Next Steps</h2>
         <ul>
           <li><Link to="/guides/ktor">Ktor Integration</Link> — Full multiplatform Ktor guide</li>
+          <li><Link to="/guides/pinning">Certificate Pinning</Link> — Accept only the keys you list</li>
           <li><Link to="/guides/configuration">Configuration Reference</Link> — All available options</li>
           <li><Link to="/guides/custom-policies">Custom Policies</Link> — Chrome vs Apple policies</li>
         </ul>
