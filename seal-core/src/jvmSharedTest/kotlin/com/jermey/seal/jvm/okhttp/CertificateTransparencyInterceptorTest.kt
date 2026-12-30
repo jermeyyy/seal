@@ -2,14 +2,13 @@ package com.jermey.seal.jvm.okhttp
 
 import com.jermey.seal.core.config.ctConfiguration
 import com.jermey.seal.core.model.VerificationResult
-import okhttp3.Call
 import okhttp3.Connection
 import okhttp3.Interceptor
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import java.util.concurrent.TimeUnit
+import java.lang.reflect.Proxy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -18,11 +17,12 @@ import kotlin.test.assertTrue
 
 class CertificateTransparencyInterceptorTest {
 
+    /** Answers only the calls that the interceptor makes. The full interface has about 40 members. */
     private class FakeChain(
         private val request: Request,
         private val response: Response,
         private val fakeConnection: Connection? = null,
-    ) : Interceptor.Chain {
+    ) : Interceptor.Chain by unusedChain() {
         var proceededRequest: Request? = null
 
         override fun request(): Request = request
@@ -31,13 +31,6 @@ class CertificateTransparencyInterceptorTest {
             return response
         }
         override fun connection(): Connection? = fakeConnection
-        override fun call(): Call = throw UnsupportedOperationException("Not used in tests")
-        override fun connectTimeoutMillis(): Int = 10_000
-        override fun withConnectTimeout(timeout: Int, unit: TimeUnit): Interceptor.Chain = this
-        override fun readTimeoutMillis(): Int = 10_000
-        override fun withReadTimeout(timeout: Int, unit: TimeUnit): Interceptor.Chain = this
-        override fun writeTimeoutMillis(): Int = 10_000
-        override fun withWriteTimeout(timeout: Int, unit: TimeUnit): Interceptor.Chain = this
     }
 
     private fun buildRequest(url: String = "https://example.com/"): Request =
@@ -144,5 +137,12 @@ class CertificateTransparencyInterceptorTest {
         interceptor.intercept(chain)
         assertNotNull(chain.proceededRequest, "Chain.proceed should have been called")
         assertEquals(request.url, chain.proceededRequest?.url)
+    }
+
+    private companion object {
+        fun unusedChain(): Interceptor.Chain = Proxy.newProxyInstance(
+            Interceptor.Chain::class.java.classLoader,
+            arrayOf(Interceptor.Chain::class.java),
+        ) { _, method, _ -> throw UnsupportedOperationException("${method.name} is not used in tests") } as Interceptor.Chain
     }
 }

@@ -37,8 +37,8 @@ The project is **fully implemented** — all 8 implementation phases are complet
 - **kotlinx-io**: 0.9.3
 - **kotlinx-coroutines**: 1.11.0
 - **Ktor**: 3.6.3
-- **OkHttp**: 4.12.0
-- **Conscrypt**: 2.5.3
+- **OkHttp**: 5.5.1
+- **Conscrypt**: 2.10.0
 - **Demo app**: FlowMVI 3.4.0, Koin 4.2.2, Quo Vadis 0.4.3
 - **Publishing**: Dokka 2.3.1, Vanniktech Maven Publish 0.37.0
 
