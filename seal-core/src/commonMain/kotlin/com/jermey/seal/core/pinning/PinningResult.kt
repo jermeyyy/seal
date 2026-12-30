@@ -38,7 +38,7 @@ public sealed class PinningResult {
         /** The app pins this host, but the published pins don't list it. */
         public data object HostNotInPins : Failure()
 
-        /** The certificate chain was empty or couldn't be read. */
+        /** The certificate chain was empty or couldn't be read, or the connection wasn't encrypted. */
         public data class UnreadableChain(public val cause: Throwable?) : Failure()
     }
 }

@@ -48,29 +48,29 @@ public class CertificatePinVerifier internal constructor(
 
     private suspend fun check(host: String, chain: List<ByteArray>): PinningResult {
         if (!configuration.hostMatcher.matches(host)) return PinningResult.Success.NotPinned
-        val chainPins = try {
+        val chainPins = runCatching {
             chain.map { pinOf(crypto.sha256(CertificateParser.extractSubjectPublicKeyInfo(it))) }
-        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            return PinningResult.Failure.UnreadableChain(e)
         }
-        if (chainPins.isEmpty()) return PinningResult.Failure.UnreadableChain(cause = null)
 
         val first = compare(host, chainPins)
-        if (first !is PinningResult.Failure.Mismatch && first !is PinningResult.Failure.HostNotInPins) return first
+        if (first is PinningResult.Success || first is PinningResult.Failure.NoPins) return first
         // The pins may have changed since the last download.
         repository.refresh()
         return compare(host, chainPins)
     }
 
-    private suspend fun compare(host: String, chainPins: List<String>): PinningResult {
+    private suspend fun compare(host: String, chainPins: Result<List<String>>): PinningResult {
         val active = repository.current()
             ?: return if (configuration.allowWithoutPins) PinningResult.Success.NoPinsYet else PinningResult.Failure.NoPins
         val hostPins = active.pinSet.pinsFor(host) ?: return PinningResult.Failure.HostNotInPins
+        if (!hostPins.enforce) return PinningResult.Success.SwitchedOff
+        // Checked only now, so that a chain that Seal can't read doesn't defeat the switches above.
+        val pins = chainPins.getOrElse { return PinningResult.Failure.UnreadableChain(it) }
         return when {
-            !hostPins.enforce -> PinningResult.Success.SwitchedOff
-            chainPins.any { it in hostPins.current || it in hostPins.next } ->
+            pins.isEmpty() -> PinningResult.Failure.UnreadableChain(cause = null)
+            pins.any { it in hostPins.current || it in hostPins.next } ->
                 PinningResult.Success.Matched(active.pinSet.sequence, active.isOld)
-            else -> PinningResult.Failure.Mismatch(chainPins)
+            else -> PinningResult.Failure.Mismatch(pins)
         }
     }
 }

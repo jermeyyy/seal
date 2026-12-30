@@ -116,6 +116,24 @@ class CertificatePinVerifierTest {
     }
 
     @Test
+    fun unreadableChainDoesNotDefeatTheSwitches() = runTest {
+        download = { signed(pinFilePayload(enforce = false)) }
+        assertEquals(PinningResult.Success.SwitchedOff, verifier().verify(HOST, listOf(byteArrayOf(1, 2, 3))))
+
+        download = { error("offline") }
+        assertEquals(PinningResult.Success.NoPinsYet, verifier { allowWithoutPins = true }.verify(HOST, emptyList()))
+    }
+
+    @Test
+    fun unreadableChainLooksForASwitchedOffHostOnce() = runTest {
+        val verifier = verifier()
+        verifier.verify(HOST, chain("server"))
+        clock.time += 1.minutes
+        download = { signed(pinFilePayload(sequence = 2, enforce = false)) }
+        assertEquals(PinningResult.Success.SwitchedOff, verifier.verify(HOST, listOf(byteArrayOf(1, 2, 3))))
+    }
+
+    @Test
     fun reportOnlyReportsButNeverBlocks() = runTest {
         val verifier = verifier { reportOnly = true }
         val result = verifier.verify(HOST, chain("attacker"))
