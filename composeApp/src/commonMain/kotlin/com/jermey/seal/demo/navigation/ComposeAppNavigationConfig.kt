@@ -8,6 +8,8 @@ import com.jermey.quo.vadis.core.compose.scope.LocalNavigator
 import com.jermey.quo.vadis.core.navigation.config.NavigationConfig
 import com.jermey.quo.vadis.core.navigation.destination.NavDestination
 import com.jermey.quo.vadis.core.navigation.node.NavNode
+import com.jermey.quo.vadis.core.navigation.node.NodeKey
+import com.jermey.quo.vadis.core.navigation.node.ScopeKey
 import com.jermey.quo.vadis.core.navigation.node.ScreenNode
 import com.jermey.quo.vadis.core.navigation.node.StackNode
 import com.jermey.quo.vadis.core.registry.ContainerRegistry
@@ -52,10 +54,10 @@ object ComposeAppNavigationConfig : NavigationConfig {
     }
 
     override val scopeRegistry: ScopeRegistry = object : ScopeRegistry {
-        override fun isInScope(scopeKey: String, destination: NavDestination): Boolean =
+        override fun isInScope(scopeKey: ScopeKey, destination: NavDestination): Boolean =
             scopeKey == SCOPE_KEY && destination is MainDestination
 
-        override fun getScopeKey(destination: NavDestination): String? =
+        override fun getScopeKey(destination: NavDestination): ScopeKey? =
             if (destination is MainDestination) SCOPE_KEY else null
     }
 
@@ -71,11 +73,11 @@ object ComposeAppNavigationConfig : NavigationConfig {
         parentKey: String?,
     ): NavNode? {
         if (destinationClass != MainDestination::class) return null
-        val stackKey = key ?: Uuid.random().toString()
-        val screenKey = Uuid.random().toString()
+        val stackKey = NodeKey(key ?: Uuid.random().toString())
+        val screenKey = NodeKey(Uuid.random().toString())
         return StackNode(
             key = stackKey,
-            parentKey = parentKey,
+            parentKey = parentKey?.let(::NodeKey),
             children = listOf(
                 ScreenNode(
                     key = screenKey,
@@ -89,5 +91,5 @@ object ComposeAppNavigationConfig : NavigationConfig {
 
     override fun plus(other: NavigationConfig): NavigationConfig = other
 
-    private const val SCOPE_KEY = "MainDestination"
+    private val SCOPE_KEY = ScopeKey("MainDestination")
 }

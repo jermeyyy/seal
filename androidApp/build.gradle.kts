@@ -24,7 +24,11 @@ kotlin {
 
 android {
     namespace = "com.jermey.seal"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.android.demoCompileSdk.get().toInt()) {
+            minorApiLevel = libs.versions.android.demoCompileSdkMinor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.jermey.seal"

@@ -1,6 +1,6 @@
 package com.jermey.seal.core.loglist
 
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 
 /**
  * Cache interface for storing and retrieving a parsed log list.

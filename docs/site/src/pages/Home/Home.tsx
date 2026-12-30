@@ -23,7 +23,7 @@ export default function Home() {
             <img src="https://img.shields.io/maven-central/v/io.github.jermeyyy/seal-core?label=Maven%20Central&logo=apache-maven&color=blue" alt="Maven Central" />
           </a>
           <a href="https://kotlinlang.org" target="_blank" rel="noopener noreferrer">
-            <img src="https://img.shields.io/badge/Kotlin-2.3.0-7f52ff?logo=kotlin&logoColor=white" alt="Kotlin" />
+            <img src="https://img.shields.io/badge/Kotlin-2.5.0-7f52ff?logo=kotlin&logoColor=white" alt="Kotlin" />
           </a>
           <a href="https://www.jetbrains.com/kotlin-multiplatform/" target="_blank" rel="noopener noreferrer">
             <img src="https://img.shields.io/badge/Platform-Android%20%7C%20iOS%20%7C%20JVM%20Desktop%20%7C%20Web-4285F4?logo=kotlin&logoColor=white" alt="Platforms" />
