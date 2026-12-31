@@ -20,6 +20,8 @@ public class CTConfiguration internal constructor(
     public val failOnError: Boolean,
     /** Optional logger callback for verification results. */
     public val logger: ((host: String, result: VerificationResult) -> Unit)?,
+    /** Optional callback for diagnostic messages about each verification step. */
+    public val debugLogger: ((message: String) -> Unit)?,
     /** URL of the CT log list JSON. */
     public val logListUrl: String,
     /** Optional custom log list cache. */

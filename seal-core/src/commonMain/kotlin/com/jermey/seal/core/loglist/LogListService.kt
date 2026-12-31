@@ -65,33 +65,35 @@ public class LogListService(
      * 3. Stale cache (with isStale = true)
      * 4. Embedded fallback
      */
-    public suspend fun getLogList(): LogListResult {
+    public suspend fun getLogList(): LogListResult = getLogList(debugLogger = null)
+
+    internal suspend fun getLogList(debugLogger: ((message: String) -> Unit)?): LogListResult {
         // 1. Try cache first
         val cached = cache.get()
         if (cached != null) {
             val age = clock.now() - cached.fetchedAt
             if (age < maxAge) {
                 // Fresh cache
-                return parseLogList(cached.jsonBytes, LogListResult.Source.CACHE, isStale = false)
+                return parseLogList(cached.jsonBytes, LogListResult.Source.CACHE, isStale = false, debugLogger)
             }
         }
 
         // 2. Try network
         if (networkSource != null) {
-            val networkResult = tryNetworkFetch()
+            val networkResult = tryNetworkFetch(debugLogger)
             if (networkResult != null) return networkResult
         }
 
         // 3. Use stale cache if available
         if (cached != null) {
-            return parseLogList(cached.jsonBytes, LogListResult.Source.CACHE, isStale = true)
+            return parseLogList(cached.jsonBytes, LogListResult.Source.CACHE, isStale = true, debugLogger)
         }
 
         // 4. Fall back to embedded
-        return tryEmbeddedFetch()
+        return tryEmbeddedFetch(debugLogger)
     }
 
-    private suspend fun tryNetworkFetch(): LogListResult? {
+    private suspend fun tryNetworkFetch(debugLogger: ((message: String) -> Unit)?): LogListResult? {
         return try {
             val raw = networkSource?.fetchLogList()?.getOrNull() ?: return null
 
@@ -102,7 +104,7 @@ public class LogListService(
             }
 
             // Parse to verify it's valid JSON
-            val servers = LogListParser.parseToLogServers(raw.jsonBytes.decodeToString())
+            val servers = LogListParser.parseToLogServers(raw.jsonBytes.decodeToString(), debugLogger)
             if (servers.isEmpty()) return null
 
             // Cache the result
@@ -123,10 +125,10 @@ public class LogListService(
         }
     }
 
-    private suspend fun tryEmbeddedFetch(): LogListResult {
+    private suspend fun tryEmbeddedFetch(debugLogger: ((message: String) -> Unit)?): LogListResult {
         return try {
             val raw = embeddedSource.fetchLogList().getOrThrow()
-            parseLogList(raw.jsonBytes, LogListResult.Source.EMBEDDED, isStale = false)
+            parseLogList(raw.jsonBytes, LogListResult.Source.EMBEDDED, isStale = false, debugLogger)
         } catch (e: Exception) {
             LogListResult.Failure(e)
         }
@@ -136,9 +138,10 @@ public class LogListService(
         jsonBytes: ByteArray,
         source: LogListResult.Source,
         isStale: Boolean,
+        debugLogger: ((message: String) -> Unit)?,
     ): LogListResult {
         return try {
-            val servers = LogListParser.parseToLogServers(jsonBytes.decodeToString())
+            val servers = LogListParser.parseToLogServers(jsonBytes.decodeToString(), debugLogger)
             LogListResult.Success(
                 servers = servers,
                 source = source,

@@ -39,7 +39,11 @@ public object LogListParser {
      * @param jsonString The raw JSON content
      * @return Flat list of all log servers from all operators
      */
-    public fun parseToLogServers(jsonString: String): List<LogServer> {
-        return LogListMapper.mapToLogServers(parse(jsonString))
-    }
+    public fun parseToLogServers(jsonString: String): List<LogServer> =
+        parseToLogServers(jsonString, debugLogger = null)
+
+    internal fun parseToLogServers(
+        jsonString: String,
+        debugLogger: ((message: String) -> Unit)?,
+    ): List<LogServer> = LogListMapper.mapToLogServers(parse(jsonString), debugLogger)
 }

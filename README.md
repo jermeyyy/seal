@@ -305,6 +305,9 @@ certificateTransparencyInterceptor {
     logger = { host, result ->
         println("CT: $host -> $result")
     }
+    debugLogger = { message ->  // optional: details of each verification step, off by default
+        println("SealCT: $message")
+    }
 
     // ── Log List ────────────────────────────────────────────────────
     logListUrl = "https://www.gstatic.com/ct/log_list/v3/log_list.json"

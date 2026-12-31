@@ -5,6 +5,7 @@ import com.jermey.seal.core.asn1.Asn1ParseException
 import com.jermey.seal.core.asn1.Asn1Parser
 import com.jermey.seal.core.asn1.Asn1Tag
 import com.jermey.seal.core.asn1.Oid
+import com.jermey.seal.core.logging.log
 import com.jermey.seal.core.model.Origin
 import com.jermey.seal.core.model.SignedCertificateTimestamp
 import com.jermey.seal.core.parser.SctListParser
@@ -97,18 +98,24 @@ public object CertificateParser {
      * @param derBytes The complete certificate DER encoding.
      * @return The list of parsed [SignedCertificateTimestamp]s.
      */
-    public fun extractEmbeddedScts(derBytes: ByteArray): List<SignedCertificateTimestamp> {
+    public fun extractEmbeddedScts(derBytes: ByteArray): List<SignedCertificateTimestamp> =
+        extractEmbeddedScts(derBytes, debugLogger = null)
+
+    internal fun extractEmbeddedScts(
+        derBytes: ByteArray,
+        debugLogger: ((message: String) -> Unit)?,
+    ): List<SignedCertificateTimestamp> {
         val parsed = parseCertificate(derBytes)
         val sctExt = parsed.extensions.firstOrNull {
             it.oid == CertificateExtensions.SCT_EXTENSION_OID
         }
 
         if (sctExt == null) {
-            println("SealCT: No SCT extension found in ${parsed.extensions.size} extensions (OIDs: ${parsed.extensions.map { it.oid }})")
+            debugLogger.log { "No SCT extension found in ${parsed.extensions.size} extensions (OIDs: ${parsed.extensions.map { it.oid }})" }
             return emptyList()
         }
 
-        println("SealCT: Found SCT extension OID, value size: ${sctExt.value.size}")
+        debugLogger.log { "Found SCT extension OID, value size: ${sctExt.value.size}" }
 
         // The extension value is an OCTET STRING wrapping the SCT list.
         // Parse the inner OCTET STRING to get the actual SCT list bytes.
@@ -121,7 +128,7 @@ public object CertificateParser {
                 SctListParser.parse(sctExt.value, Origin.EMBEDDED)
             }
         } catch (e: Exception) {
-            println("SealCT: extractEmbeddedScts failed: ${e.message}")
+            debugLogger.log { "extractEmbeddedScts failed: ${e.message}" }
             emptyList()
         }
     }

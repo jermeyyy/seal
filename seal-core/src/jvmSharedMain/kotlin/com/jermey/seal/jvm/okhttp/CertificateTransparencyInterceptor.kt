@@ -31,6 +31,7 @@ public class CertificateTransparencyInterceptor internal constructor(
             cryptoVerifier = createCryptoVerifier(),
             logListService = logListService,
             policy = configuration.policy,
+            debugLogger = configuration.debugLogger,
         )
     }
 
