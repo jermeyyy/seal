@@ -3,7 +3,7 @@ package com.jermey.seal.core.loglist
 import kotlin.time.Instant
 
 /**
- * Cache interface for storing and retrieving a parsed log list.
+ * Cache interface for storing and retrieving a log list. Only lists from a network source are cached.
  */
 public interface LogListCache {
     /**

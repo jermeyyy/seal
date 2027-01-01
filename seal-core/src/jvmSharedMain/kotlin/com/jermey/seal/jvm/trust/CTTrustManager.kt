@@ -16,6 +16,17 @@ import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
 
+/**
+ * Trust manager that checks the system's trust first, and then the SCTs embedded in the server's certificate.
+ *
+ * With `failOnError`, it refuses the TLS handshake with a [CertificateException], before any request is sent. It doesn't
+ * see SCTs from the TLS extension or OCSP.
+ *
+ * If the TLS library doesn't tell it the host, it checks the certificate whatever the host patterns say, and doesn't
+ * call the `logger`.
+ *
+ * Create it with [CTTrustManagerFactory].
+ */
 public class CTTrustManager internal constructor(
     private val delegate: X509TrustManager,
     private val configuration: CTConfiguration,

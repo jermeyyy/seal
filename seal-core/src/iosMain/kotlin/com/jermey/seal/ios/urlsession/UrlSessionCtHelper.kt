@@ -14,11 +14,19 @@ import platform.Foundation.NSURLSessionAuthChallengeCancelAuthenticationChalleng
 import platform.Foundation.serverTrust
 import platform.Security.SecTrustRef
 
+/**
+ * Answers a URLSession's server trust challenges with Certificate Transparency checks.
+ *
+ * A connection that passes is handed back to the system, which still does its own certificate checks.
+ *
+ * To avoid blocking the calling thread, or to add certificate pinning, pass this to [UrlSessionTrustHandler].
+ */
 @OptIn(ExperimentalForeignApi::class)
 public class UrlSessionCtHelper(
     private val configuration: CTConfiguration,
     private val verifier: IosCertificateTransparencyVerifier,
 ) {
+    /** Returns the answer for [challenge]. Blocks the calling thread while it checks. */
     public fun handleServerTrustChallenge(
         challenge: NSURLAuthenticationChallenge,
     ): Pair<NSURLSessionAuthChallengeDisposition, NSURLCredential?> {

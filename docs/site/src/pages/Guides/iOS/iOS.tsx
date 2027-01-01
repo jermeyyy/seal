@@ -15,24 +15,31 @@ export default function IOS() {
       <section>
         <h2 id="how-it-works">How CT Works on iOS</h2>
         <p>
-          On iOS, Certificate Transparency verification leverages the platform's 
-          native <code>SecTrust</code> API. When using the Ktor Darwin engine, Seal 
-          hooks into the URLSession delegate to access the server trust object and 
-          extract SCT information.
+          Seal answers the server trust challenge of a <code>URLSession</code>, directly or through 
+          the Ktor Darwin engine. For each new connection:
         </p>
         <ul>
-          <li>SCTs are extracted via the <code>SecTrust</code> API during TLS handshake</li>
-          <li>Verification uses the Security framework's built-in CT support</li>
-          <li>Works with URLSession-based networking (Ktor Darwin engine)</li>
+          <li>Seal reads the certificates from <code>SecTrust</code> and checks the SCTs embedded in them against its log list and your policy</li>
+          <li>If that fails, Seal asks iOS, which also sees SCTs from the TLS extension and OCSP. If iOS confirms CT, the result is <code>Success.OsVerified</code>, even if your policy wasn't met</li>
+          <li>A connection that passes goes back to the system, which still does its own certificate checks</li>
         </ul>
       </section>
 
       <section>
         <h2 id="ktor-darwin">Ktor Darwin Engine Setup</h2>
         <p>
-          The recommended way to use Seal on iOS is through the Ktor Darwin engine:
+          With Ktor, call <code>certificateTransparency</code> on the Darwin engine:
         </p>
         <CodeBlock code={iosUrlSessionExample} language="kotlin" title="iOS Ktor Setup" />
+      </section>
+
+      <section>
+        <h2 id="urlsession">Without Ktor</h2>
+        <p>
+          Create a <code>UrlSessionTrustHandler</code> with a <code>UrlSessionCtHelper</code> as <code>ctHelper</code>, 
+          and call its <code>handleChallenge</code> from your <code>URLSessionDelegate</code>. The same handler 
+          can also do <Link to="/guides/pinning">certificate pinning</Link>.
+        </p>
       </section>
 
       <section>
@@ -41,16 +48,15 @@ export default function IOS() {
           When you call <code>certificateTransparency</code> with the Darwin engine:
         </p>
         <ul>
-          <li>SCT extraction from the TLS handshake is handled automatically</li>
-          <li>SCTs are checked against the built-in CT log list</li>
+          <li>Embedded SCTs are checked against the built-in CT log list, or the one you supply</li>
           <li>Verification runs against the configured CT policy</li>
           <li>Results are reported through the logger callback</li>
         </ul>
 
         <div className={styles.note}>
-          <p><strong>💡 Note:</strong> iOS has built-in CT support at the OS level 
-          (App Transport Security). Seal provides additional control over CT enforcement 
-          with configurable policies and host patterns.</p>
+          <p><strong>💡 Note:</strong> iOS already requires CT for publicly trusted certificates, 
+          see <a href="https://support.apple.com/en-us/103214" target="_blank" rel="noopener noreferrer">Apple's 
+          policy</a>. Seal adds results in your logger, and host patterns.</p>
         </div>
       </section>
 
@@ -58,15 +64,11 @@ export default function IOS() {
         <h2 id="platform-considerations">Platform Considerations</h2>
         <ul>
           <li>
-            <strong>Minimum iOS version:</strong> iOS 13+ is required for full SecTrust CT support
+            <strong>Minimum iOS version:</strong> iOS 15
           </li>
           <li>
-            <strong>App Transport Security:</strong> ATS provides baseline security. 
-            Seal adds explicit CT verification on top of ATS.
-          </li>
-          <li>
-            <strong>Background networking:</strong> CT verification works with background 
-            URLSession tasks.
+            <strong>Preconfigured sessions:</strong> Ktor ignores Seal's checks for a session passed 
+            to <code>usePreconfiguredSession</code>. Use <code>UrlSessionTrustHandler</code> in its delegate.
           </li>
         </ul>
       </section>

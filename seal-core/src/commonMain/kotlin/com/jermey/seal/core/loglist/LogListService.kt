@@ -44,7 +44,7 @@ public sealed class LogListResult {
  *
  * Loading priority: Cache → Network → Embedded fallback.
  * If the cached list is older than [maxAge], a network refresh is attempted.
- * If that fails, the stale cache is used with a warning.
+ * If that fails, the stale cache is used and the result is marked as stale.
  * If no cache exists, the embedded baseline is used.
  */
 public class LogListService(

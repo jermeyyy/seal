@@ -36,8 +36,13 @@ export default function Configuration() {
           <tbody>
             <tr>
               <td><code>+"*.example.com"</code></td>
-              <td>Include all subdomains</td>
-              <td>Matches <code>www.example.com</code>, <code>api.example.com</code></td>
+              <td>Include one level of subdomains</td>
+              <td>Matches <code>www.example.com</code>, but not <code>example.com</code> or <code>a.b.example.com</code></td>
+            </tr>
+            <tr>
+              <td><code>+"**.example.com"</code></td>
+              <td>Include all levels of subdomains</td>
+              <td>Matches <code>www.example.com</code> and <code>a.b.example.com</code>, but not <code>example.com</code></td>
             </tr>
             <tr>
               <td><code>+"www.example.com"</code></td>
@@ -69,8 +74,8 @@ export default function Configuration() {
           Set the Certificate Transparency policy to use for verification:
         </p>
         <ul>
-          <li><code>ChromeCtPolicy()</code> — Default. Uses Google Chrome's CT requirements.</li>
-          <li><code>AppleCtPolicy()</code> — Uses Apple's CT requirements.</li>
+          <li><code>ChromeCtPolicy()</code> — Default. Uses Chrome's rules for the number of SCTs and operators.</li>
+          <li><code>AppleCtPolicy()</code> — Uses Apple's rules for the number of SCTs and operators.</li>
         </ul>
       </section>
 
@@ -87,16 +92,23 @@ export default function Configuration() {
           <tbody>
             <tr>
               <td><code>failOnError = false</code></td>
-              <td>Log failure, allow request (fail-open)</td>
+              <td>Report the failure to <code>logger</code>, allow the connection (fail-open)</td>
               <td>Initial deployment, monitoring</td>
             </tr>
             <tr>
               <td><code>failOnError = true</code></td>
-              <td>Throw exception, block request (fail-closed)</td>
+              <td>Report the failure and block (fail-closed)</td>
               <td>Strict enforcement, security-critical apps</td>
             </tr>
           </tbody>
         </table>
+
+        <p>What fail-closed does depends on the integration:</p>
+        <ul>
+          <li><strong>OkHttp, also through Ktor:</strong> the call fails with an <code>SSLPeerUnverifiedException</code>. The request has already been sent by then, but your app doesn't get the response.</li>
+          <li><strong><code>CTTrustManager</code>:</strong> the TLS handshake fails, before a request is sent.</li>
+          <li><strong>iOS:</strong> the connection is cancelled, before a request is sent.</li>
+        </ul>
 
         <div className={styles.note}>
           <p><strong>Not recommended in 0.2.0:</strong> with the built-in log list, <code>failOnError = true</code> can 
@@ -113,20 +125,26 @@ export default function Configuration() {
         </p>
         <ul>
           <li>
-            <code>logListNetworkDataSource</code> — Your own source for a newer log list.
+            <code>logListNetworkDataSource</code> — Your own source for a newer log list, as JSON in the 
+            format of Google's v3 log list. Seal doesn't check a signature on it, so your source has to 
+            make sure that the list is genuine.
           </li>
           <li>
             <code>logListUrl</code> — Has no effect in 0.2.0. Seal doesn't download this URL.
           </li>
           <li>
-            <code>logListMaxAge</code> — Maximum age before refetching the log list. 
-            Defaults to 70 days.
+            <code>logListMaxAge</code> — Age at which Seal asks your source for a new list. 
+            Defaults to 70 days. If that fails, Seal keeps using the old list.
           </li>
           <li>
-            <code>logListCache</code> — Custom cache implementation for the log list. 
-            Useful for offline support or custom caching strategies.
+            <code>logListCache</code> — Keeps lists from your source. They are forgotten when 
+            the app stops, unless you set <code>AndroidDiskCache(context)</code>, <code>IosDiskCache()</code>, <code>JvmDiskLogListCache()</code> or 
+            your own cache.
           </li>
         </ul>
+        <p>
+          Seal accepts SCTs from every log in the list except rejected ones.
+        </p>
       </section>
 
       <section>
@@ -135,11 +153,12 @@ export default function Configuration() {
           Use the <code>logger</code> callback to monitor CT verification results:
         </p>
         <ul>
-          <li><code>VerificationResult.Success</code> — CT verification passed</li>
+          <li><code>VerificationResult.Success</code> — CT verification passed, or was skipped because your patterns don't select the host (<code>DisabledForHost</code>)</li>
           <li><code>VerificationResult.Failure</code> — CT verification failed with details</li>
         </ul>
         <p>
-          To find out why a host fails, set <code>debugLogger</code>. It receives a text message for each 
+          To find out why a host fails, set <code>debugLogger</code>. It is not part of 0.2.0, which prints these 
+          messages to the console instead, and comes with the next release. It receives a text message for each 
           verification step, such as which SCTs were found and why one was rejected. It is off by default, and 
           the wording of the messages can change between releases.
         </p>

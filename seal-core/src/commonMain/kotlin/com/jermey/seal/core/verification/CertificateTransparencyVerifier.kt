@@ -44,7 +44,7 @@ public class CertificateTransparencyVerifier(
      * @param certificateChain The certificate chain as a list of DER-encoded certificates.
      *        The first element is the leaf certificate, the second is the issuer, etc.
      * @param tlsExtensionSctBytes Optional SCT bytes from the TLS extension (RFC 6962 §3.3).
-     * @param ocspResponseSctBytes Optional SCT bytes from an OCSP response (RFC 6962 §3.3).
+     * @param ocspResponseSctBytes Optional SCT list taken out of an OCSP response (RFC 6962 §3.3), not the response itself.
      * @return VerificationResult indicating whether the chain is CT-compliant.
      */
     public suspend fun verify(

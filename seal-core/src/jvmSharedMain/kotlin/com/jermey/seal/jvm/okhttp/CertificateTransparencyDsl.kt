@@ -6,6 +6,13 @@ import com.jermey.seal.jvm.ConscryptInitializer
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 
+/**
+ * Creates a [CertificateTransparencyInterceptor]. Add it with `addNetworkInterceptor`, not `addInterceptor`, which would
+ * skip the check.
+ *
+ * It keeps the client's own `sslSocketFactory`, and so doesn't ask servers for SCTs in the TLS extension: only SCTs
+ * embedded in the certificate are checked. To check both, use [installCertificateTransparency].
+ */
 public fun certificateTransparencyInterceptor(
     block: CTConfigurationBuilder.() -> Unit = {}
 ): Interceptor {
@@ -13,6 +20,26 @@ public fun certificateTransparencyInterceptor(
     return CertificateTransparencyInterceptor(config)
 }
 
+/**
+ * Checks the SCTs embedded in certificates, and those that servers send in the TLS extension.
+ *
+ * ```kotlin
+ * ConscryptInitializer.initialize() // once, before building the client
+ * val client = OkHttpClient.Builder()
+ *     .installCertificateTransparency {
+ *         +"*.example.com"
+ *         logger = { host, result -> println("CT: $host -> $result") }
+ *     }
+ *     .build()
+ * ```
+ *
+ * - If [ConscryptInitializer] is available, this replaces the client's `sslSocketFactory` with one that uses the system's
+ *   trusted certificates. To keep your own, add a [certificateTransparencyInterceptor] instead.
+ * - Otherwise, only embedded SCTs are checked.
+ * - SCTs inside stapled OCSP responses are not counted yet.
+ *
+ * See [CertificateTransparencyInterceptor] for when the check runs.
+ */
 public fun OkHttpClient.Builder.installCertificateTransparency(
     block: CTConfigurationBuilder.() -> Unit = {}
 ): OkHttpClient.Builder {

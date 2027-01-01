@@ -44,9 +44,10 @@ export default function Home() {
         <h2 id="overview">Overview</h2>
         <p>
           <strong>Seal</strong> is a Certificate Transparency (CT) verification library for 
-          Kotlin Multiplatform. It enforces CT compliance on HTTPS connections, ensuring that 
-          TLS certificates are logged in public transparency logs. Seal supports Android, iOS, 
-          JVM Desktop, and Web (wasmJs), with integrations for both OkHttp and Ktor HTTP clients.
+          Kotlin Multiplatform. It checks on HTTPS connections that TLS certificates are logged 
+          in public transparency logs, and reports or blocks the ones that aren't. Seal supports 
+          Android, iOS and JVM Desktop, with integrations for OkHttp, Ktor and URLSession. It also 
+          compiles for the Web (wasmJs), where the checks are up to the browser.
         </p>
       </section>
 
@@ -60,27 +61,27 @@ export default function Home() {
         </p>
         <div className={styles.features}>
           <div className={styles.featureCard}>
-            <h4>CT Enforcement</h4>
+            <h4>CT Verification</h4>
             <p>Verify that TLS certificates are logged in Certificate Transparency logs, 
             preventing misissued certificates from going undetected.</p>
           </div>
 
           <div className={styles.featureCard}>
             <h4>Kotlin Multiplatform</h4>
-            <p>One library for Android, iOS, JVM Desktop, and Web. Write your CT configuration once in shared 
-            code and it works on all platforms automatically.</p>
+            <p>One library for Android, iOS and JVM Desktop. Write your CT configuration once in shared 
+            code and use it on each platform's engine.</p>
           </div>
 
           <div className={styles.featureCard}>
             <h4>OkHttp Integration</h4>
-            <p>Drop-in network interceptor for OkHttp. Add CT verification to your existing 
-            Android or JVM Desktop networking stack with a single line of code.</p>
+            <p>Add CT verification to your existing Android or JVM Desktop client 
+            with <code>installCertificateTransparency</code>.</p>
           </div>
 
           <div className={styles.featureCard}>
-            <h4>Ktor Plugin</h4>
-            <p>Native Ktor plugin for multiplatform HTTP clients. Works with OkHttp 
-            engine on Android and JVM Desktop, Darwin engine on iOS, and browser-native CT on Web.</p>
+            <h4>Ktor Integration</h4>
+            <p>The same options for the OkHttp engine on Android and JVM Desktop, and the 
+            Darwin engine on iOS.</p>
           </div>
 
           <div className={styles.featureCard}>
@@ -90,9 +91,9 @@ export default function Home() {
           </div>
 
           <div className={styles.featureCard}>
-            <h4>Production Ready</h4>
-            <p>Built with fail-open defaults for safety. Comprehensive logging support and 
-            configurable error handling for production environments.</p>
+            <h4>Fail-Open by Default</h4>
+            <p>Seal reports problems through your logger and never blocks a connection 
+            unless you ask it to.</p>
           </div>
         </div>
       </section>
@@ -123,7 +124,7 @@ export default function Home() {
         <div className={styles.steps}>
           <div className={styles.step}>
             <h3>Option 1: OkHttp (Android / JVM Desktop)</h3>
-            <p>Add a network interceptor to your OkHttp client:</p>
+            <p>Set up CT on your OkHttp client:</p>
             <CodeBlock code={okhttpBasicExample} language="kotlin" title="OkHttp Setup" />
           </div>
 
@@ -136,9 +137,9 @@ export default function Home() {
         
         <div className={styles.calloutSuccess}>
           <div>
-            <strong>That's it!</strong> Your HTTPS connections are now verified against 
-            Certificate Transparency logs. Seal handles SCT extraction, log verification, 
-            and policy enforcement automatically.
+            <strong>That's it!</strong> Seal now checks the SCTs of your HTTPS connections against 
+            its list of Certificate Transparency logs and reports the results to your logger. 
+            It doesn't block connections unless you set <code>failOnError = true</code>.
           </div>
         </div>
       </section>
@@ -149,8 +150,8 @@ export default function Home() {
         <ul>
           <li><Link to="/why-ct">Why Certificate Transparency?</Link> — Understanding CT and its advantages</li>
           <li><Link to="/getting-started">Getting Started Guide</Link> — Installation and basic setup</li>
-          <li><Link to="/guides/okhttp">OkHttp Integration</Link> — Full OkHttp interceptor guide</li>
-          <li><Link to="/guides/ktor">Ktor Integration</Link> — Multiplatform Ktor plugin guide</li>
+          <li><Link to="/guides/okhttp">OkHttp Integration</Link> — Full OkHttp guide</li>
+          <li><Link to="/guides/ktor">Ktor Integration</Link> — Multiplatform Ktor guide</li>
           <li><Link to="/guides/configuration">Configuration</Link> — All configuration options</li>
           <li><Link to="/demo">Demo Application</Link> — See Seal in action</li>
           <li><a href="https://github.com/jermeyyy/seal" target="_blank" rel="noopener noreferrer">GitHub Repository</a> — Source code and issues</li>

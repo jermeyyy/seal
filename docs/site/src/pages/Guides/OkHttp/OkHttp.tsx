@@ -5,6 +5,7 @@ import {
   okhttpBasicExample,
   okhttpDslExample,
   okhttpNetworkInterceptorNote,
+  trustManagerExample,
 } from '@data/codeExamples'
 
 export default function OkHttp() {
@@ -12,41 +13,47 @@ export default function OkHttp() {
     <article className={styles.guides}>
       <h1>OkHttp Integration</h1>
       <p className={styles.intro}>
-        Add Certificate Transparency verification to your Android or JVM Desktop app using OkHttp's 
-        network interceptor mechanism. This guide covers setup, configuration, 
-        and best practices.
+        Add Certificate Transparency verification to your Android or JVM Desktop app using OkHttp. 
+        This guide covers setup, configuration and limits.
       </p>
 
       <section>
         <h2 id="basic-setup">Basic Setup</h2>
         <p>
-          Add the <code>seal-core</code> dependency and create an OkHttp client with 
-          the CT interceptor:
+          Add the <code>seal-core</code> dependency and set up CT 
+          on your OkHttp client:
         </p>
         <CodeBlock code={okhttpBasicExample} language="kotlin" title="Basic OkHttp Setup" />
+        <p>
+          <code>ConscryptInitializer.initialize()</code> has to run before you build the client. Without it, 
+          Seal only checks SCTs embedded in the certificate. Conscrypt itself comes with <code>seal-core</code>.
+        </p>
+        <div className={styles.note}>
+          <p><strong>Not supported yet:</strong> SCTs inside stapled OCSP responses are not counted.</p>
+        </div>
       </section>
 
       <section>
-        <h2 id="network-interceptor">Network vs Application Interceptor</h2>
+        <h2 id="network-interceptor">Keeping Your Own Trust Manager</h2>
         <p>
-          Seal <strong>must</strong> be added as a network interceptor, not an application interceptor. 
-          Network interceptors have access to the TLS connection, which is required 
-          to extract SCTs (Signed Certificate Timestamps) from the TLS handshake.
+          <code>installCertificateTransparency</code> replaces the client's <code>sslSocketFactory</code> with 
+          one that asks servers for SCTs and uses the system's trusted certificates. If you need your own, add 
+          only the interceptor. It then checks SCTs embedded in the certificate, which most certificates have, 
+          but not those sent in the TLS extension.
         </p>
-        <CodeBlock code={okhttpNetworkInterceptorNote} language="kotlin" title="Important: Use Network Interceptor" />
+        <CodeBlock code={okhttpNetworkInterceptorNote} language="kotlin" title="Interceptor Only" />
 
         <div className={styles.warning}>
-          <p><strong>⚠️ Warning:</strong> Using <code>addInterceptor()</code> instead of 
-          <code>addNetworkInterceptor()</code> will silently skip CT verification because 
-          application interceptors don't have access to the TLS connection details.</p>
+          <p><strong>⚠️ Warning:</strong> Using <code>addInterceptor()</code> instead of{' '}
+          <code>addNetworkInterceptor()</code> will silently skip CT verification, because 
+          application interceptors don't have access to the connection.</p>
         </div>
       </section>
 
       <section>
         <h2 id="configuration">Configuration DSL</h2>
         <p>
-          The interceptor builder supports a rich DSL for configuring host patterns, 
-          error handling, and logging:
+          Configure host patterns, error handling, and logging:
         </p>
         <CodeBlock code={okhttpDslExample} language="kotlin" title="OkHttp Configuration DSL" />
       </section>
@@ -57,7 +64,8 @@ export default function OkHttp() {
           Control which hosts are verified using inclusion and exclusion patterns:
         </p>
         <ul>
-          <li><code>+"*.google.com"</code> — Include all subdomains of google.com</li>
+          <li><code>+"*.google.com"</code> — Include one level of subdomains, such as <code>www.google.com</code></li>
+          <li><code>+"**.google.com"</code> — Include all levels of subdomains. Neither pattern includes <code>google.com</code> itself</li>
           <li><code>+"www.example.com"</code> — Include a specific host</li>
           <li><code>-"internal.example.com"</code> — Exclude a specific host</li>
           <li>Exclusions take precedence over inclusions</li>
@@ -73,13 +81,13 @@ export default function OkHttp() {
         <ul>
           <li>
             <strong>Fail-open (default):</strong> <code>failOnError = false</code> — 
-            CT verification failures are logged but don't block the request. 
+            CT verification failures are reported to <code>logger</code> but don't block the request. 
             Recommended for initial deployment.
           </li>
           <li>
             <strong>Fail-closed:</strong> <code>failOnError = true</code> — 
-            CT verification failures throw an exception, blocking the request. 
-            Use when you need strict CT enforcement.
+            the call fails with an <code>SSLPeerUnverifiedException</code> and your app doesn't get the response. 
+            The check runs when the server has answered, so the request has already been sent.
           </li>
         </ul>
 
@@ -88,6 +96,16 @@ export default function OkHttp() {
           make your app refuse websites with valid certificates. The list is from 7 February 2026 and doesn't update 
           itself, so websites that move to newer logs start to fail.</p>
         </div>
+      </section>
+
+      <section>
+        <h2 id="trust-manager">Checking Before the Request</h2>
+        <p>
+          <code>CTTrustManager</code> checks certificates during the TLS handshake, after the system's own checks. 
+          With <code>failOnError = true</code>, it refuses the connection before any request is sent. It also covers 
+          WebSockets, which the interceptor doesn't see. It checks embedded SCTs only.
+        </p>
+        <CodeBlock code={trustManagerExample} language="kotlin" title="CTTrustManager" />
       </section>
 
       <section>

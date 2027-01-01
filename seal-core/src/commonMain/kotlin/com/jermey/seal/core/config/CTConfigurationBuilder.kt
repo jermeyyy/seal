@@ -11,7 +11,7 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 
 /**
- * Default URL for the Google CT log list V3.
+ * URL of the Google CT log list V3, the default of [CTConfigurationBuilder.logListUrl]. Seal doesn't download it.
  */
 public const val DEFAULT_LOG_LIST_URL: String =
     "https://www.gstatic.com/ct/log_list/v3/log_list.json"
@@ -66,7 +66,11 @@ public class CTConfigurationBuilder {
     }
 
     /**
-     * Whether to throw/fail on CT verification failure. Defaults to `false` (fail-open).
+     * Whether to refuse connections that fail CT verification. Defaults to `false` (fail-open): failures are only
+     * reported to [logger].
+     *
+     * The OkHttp interceptor checks when the server has answered, so a refused request has already been sent.
+     * `CTTrustManager` and the iOS integrations refuse the connection before that.
      *
      * With the built-in log list, `true` is not recommended: that list doesn't update itself, so websites with valid
      * certificates can start to fail as they move to newer logs.
@@ -90,13 +94,20 @@ public class CTConfigurationBuilder {
     /** Has no effect yet: Seal doesn't download this URL. To supply a log list, set [logListNetworkDataSource]. */
     public var logListUrl: String = DEFAULT_LOG_LIST_URL
 
-    /** Optional custom cache for the log list. If null, an in-memory cache is used. */
+    /** Optional cache for lists from [logListNetworkDataSource]. If null, they are kept in memory. */
     public var logListCache: LogListCache? = null
 
-    /** Optional custom network data source for fetching the log list. */
+    /**
+     * Optional source of a newer log list. If null, Seal uses the list built into it.
+     *
+     * Seal doesn't check a signature on the list, so the source has to make sure that it is genuine.
+     */
     public var logListNetworkDataSource: LogListDataSource? = null
 
-    /** Maximum age of the cached log list before refresh. Defaults to 70 days. */
+    /**
+     * Age at which a cached log list is fetched again from [logListNetworkDataSource]. Defaults to 70 days.
+     * If that fails, the old list stays in use.
+     */
     public var logListMaxAge: Duration = 70.days
 
     /**

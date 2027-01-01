@@ -30,12 +30,15 @@ export const gradleDependencies = `kotlin {
 // OKHTTP EXAMPLES
 // ============================================================================
 
-export const okhttpBasicExample = `val client = OkHttpClient.Builder()
-    .addNetworkInterceptor(
-        certificateTransparencyInterceptor {
-            // Include all hosts by default
-        }
-    )
+export const okhttpBasicExample = `// Once, before you build the client:
+// in Application.onCreate() on Android, at program start on JVM Desktop
+ConscryptInitializer.initialize()
+
+val client = OkHttpClient.Builder()
+    .installCertificateTransparency {
+        // All hosts are checked by default
+        logger = { host, result -> println("CT: $host -> $result") }
+    }
     .build()
 
 val response = client.newCall(
@@ -45,34 +48,43 @@ val response = client.newCall(
 ).execute()`;
 
 export const okhttpDslExample = `val client = OkHttpClient.Builder()
-    .addNetworkInterceptor(
-        certificateTransparencyInterceptor {
-            // Include specific hosts
-            +"*.google.com"
-            +"*.github.com"
-            
-            // Exclude hosts
-            -"internal.example.com"
-            
-            // Fail-open (default) or fail-closed
-            failOnError = false
-            
-            // Log verification results
-            logger = { host, result ->
-                println("CT verification for \$host: \$result")
-            }
+    .installCertificateTransparency {
+        // Include specific hosts
+        +"*.google.com"
+        +"*.github.com"
+        
+        // Exclude hosts
+        -"internal.example.com"
+        
+        // Fail-open (default) or fail-closed
+        failOnError = false
+        
+        // Log verification results
+        logger = { host, result ->
+            println("CT verification for $host: $result")
         }
-    )
+    }
     .build()`;
 
-export const okhttpNetworkInterceptorNote = `// IMPORTANT: Must be a NETWORK interceptor, not an application interceptor
-// Network interceptors have access to the TLS connection details needed for CT verification
+export const okhttpNetworkInterceptorNote = `// Keeps your own sslSocketFactory and trust manager. Checks only SCTs embedded in the certificate.
+val client = OkHttpClient.Builder()
+    .sslSocketFactory(mySocketFactory, myTrustManager)
+    .addNetworkInterceptor(certificateTransparencyInterceptor { })
+    .build()
 
-// ✅ Correct
-client.addNetworkInterceptor(certificateTransparencyInterceptor { })
+// ❌ Wrong: addInterceptor() skips the check
+// .addInterceptor(certificateTransparencyInterceptor { })`;
 
-// ❌ Wrong - won't have access to TLS details
-client.addInterceptor(certificateTransparencyInterceptor { })`;
+export const trustManagerExample = `val ctTrustManager = CTTrustManagerFactory.create {
+    +"*.example.com"
+}
+
+val sslContext = SSLContext.getInstance("TLS")
+sslContext.init(null, arrayOf(ctTrustManager), null)
+
+val client = OkHttpClient.Builder()
+    .sslSocketFactory(sslContext.socketFactory, ctTrustManager)
+    .build()`;
 
 // ============================================================================
 // KTOR EXAMPLES
@@ -100,7 +112,7 @@ export const ktorDslExample = `val client = HttpClient(OkHttp) {
         
         // Log verification results
         logger = { host, result ->
-            println("CT: \$host -> \$result")
+            println("CT: $host -> $result")
         }
     }
 }`;
@@ -112,17 +124,17 @@ val sealConfig: CTConfigurationBuilder.() -> Unit = {
     +"*.example.com"
 }
 
-// androidMain and jvmMain (Conscrypt for SCT extraction)
+// androidMain and jvmMain. Call ConscryptInitializer.initialize() first, or only embedded SCTs are checked
 actual fun createHttpClient() = HttpClient(OkHttp) {
     certificateTransparency(sealConfig)
 }
 
-// iosMain (SecTrust for CT verification)
+// iosMain
 actual fun createHttpClient() = HttpClient(Darwin) {
     certificateTransparency(sealConfig)
 }
 
-// wasmJsMain (CT is handled natively by the browser)
+// wasmJsMain. Seal checks nothing here, CT is up to the browser
 actual fun createHttpClient() = HttpClient(Js)`;
 
 // ============================================================================
@@ -136,7 +148,7 @@ val chromePolicy = ChromeCtPolicy()
 val applePolicy = AppleCtPolicy()
 
 // Apply in configuration
-certificateTransparencyInterceptor {
+installCertificateTransparency {
     policy = applePolicy
 }`;
 
@@ -145,16 +157,16 @@ val myPolicy = CTPolicy { certificateLifetimeDays, sctResults ->
     val validScts = sctResults.filterIsInstance<SctVerificationResult.Valid>()
     
     if (validScts.isEmpty()) {
-        VerificationResult.Failure.NoScts
+        VerificationResult.Failure.LogServersFailed(sctResults)
     } else if (validScts.size < 2) {
-        VerificationResult.Failure.TooFewSctsTrusted(validScts.map { it.sct })
+        VerificationResult.Failure.TooFewSctsTrusted(found = validScts.size, required = 2)
     } else {
-        VerificationResult.Success.Trusted(validScts.map { it.sct })
+        VerificationResult.Success.Trusted(validScts)
     }
 }`;
 
 export const customPolicyUsageExample = `// Use the custom policy with OkHttp
-certificateTransparencyInterceptor {
+installCertificateTransparency {
     policy = myPolicy
 }
 
@@ -169,10 +181,7 @@ HttpClient(OkHttp) {
 // iOS EXAMPLES
 // ============================================================================
 
-export const iosUrlSessionExample = `// iOS uses SecTrust for CT verification
-// Set it up on the Ktor Darwin engine
-
-val client = HttpClient(Darwin) {
+export const iosUrlSessionExample = `val client = HttpClient(Darwin) {
     certificateTransparency {
         +"*.example.com"
         failOnError = false
@@ -183,7 +192,7 @@ val client = HttpClient(Darwin) {
 // CONFIGURATION EXAMPLES
 // ============================================================================
 
-export const configurationFullExample = `certificateTransparencyInterceptor {
+export const configurationFullExample = `installCertificateTransparency {
     // Host matching
     +"*.google.com"           // Include hosts matching pattern
     +"*.github.com"
@@ -199,12 +208,12 @@ export const configurationFullExample = `certificateTransparencyInterceptor {
     logger = { host, result ->
         when (result) {
             is VerificationResult.Success -> 
-                println("✅ CT passed for \$host")
+                println("✅ CT passed for $host")
             is VerificationResult.Failure -> 
-                println("❌ CT failed for \$host: \$result")
+                println("❌ CT failed for $host: $result")
         }
     }
-    debugLogger = { message -> println("SealCT: \$message") } // off by default
+    debugLogger = { message -> println("SealCT: $message") } // not in 0.2.0
     
     // Log list configuration
     logListNetworkDataSource = myLogListSource // the built-in list doesn't update itself
@@ -232,7 +241,7 @@ export const pinningKtorExample = `val client = HttpClient(OkHttp) {  // HttpCli
         signingKey = "MFkwEwYHKoZIzj0C..."
         pinServer = "https://pins.example.com/seal-pins.json"
     }
-    certificateTransparency { failOnError = true }  // optional
+    certificateTransparency { }  // optional
 }`;
 
 export const pinningSwiftExample = `// trustHandler is a UrlSessionTrustHandler with your CertificatePinVerifier
@@ -282,6 +291,7 @@ export const codeExamples = {
   okhttpBasicExample,
   okhttpDslExample,
   okhttpNetworkInterceptorNote,
+  trustManagerExample,
   ktorBasicExample,
   ktorDslExample,
   ktorMultiplatformExample,

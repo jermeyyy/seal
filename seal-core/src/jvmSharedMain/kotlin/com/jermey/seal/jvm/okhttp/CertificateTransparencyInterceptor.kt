@@ -15,6 +15,17 @@ import java.security.cert.X509Certificate
 import javax.net.ssl.SSLPeerUnverifiedException
 import javax.net.ssl.SSLSocket
 
+/**
+ * OkHttp network interceptor that checks the SCTs of each HTTPS request's connection.
+ *
+ * It runs when the server has answered. With `failOnError`, it then closes the response and throws an
+ * [SSLPeerUnverifiedException], but the request has already been sent. To refuse a connection before that, use
+ * [CTTrustManager][com.jermey.seal.jvm.trust.CTTrustManager].
+ *
+ * OkHttp doesn't run network interceptors for WebSockets, so those aren't checked. Unencrypted requests aren't either.
+ *
+ * Create it with [certificateTransparencyInterceptor] or [installCertificateTransparency].
+ */
 public class CertificateTransparencyInterceptor internal constructor(
     private val configuration: CTConfiguration,
 ) : Interceptor {

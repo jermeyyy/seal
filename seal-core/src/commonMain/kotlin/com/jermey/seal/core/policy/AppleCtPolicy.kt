@@ -6,7 +6,7 @@ import com.jermey.seal.core.model.VerificationResult
 /**
  * Apple CT policy implementation.
  *
- * This policy mirrors Apple's Certificate Transparency requirements:
+ * This policy follows the SCT count and operator rules of Apple's Certificate Transparency policy:
  * - Certificate lifetime ≤ 180 days → requires ≥ 2 valid SCTs
  * - Certificate lifetime > 180 days → requires ≥ 3 valid SCTs
  * - **Operator diversity:** at least 2 SCTs must be from distinct log operators (any operators).

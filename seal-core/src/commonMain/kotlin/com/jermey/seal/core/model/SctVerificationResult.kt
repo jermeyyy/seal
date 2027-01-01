@@ -36,7 +36,7 @@ public sealed class SctVerificationResult {
         /** The SCT references a log ID not present in the trusted log list. */
         public data class LogNotTrusted(override val sct: SignedCertificateTimestamp) : Invalid()
 
-        /** The SCT references a log whose temporal interval has expired. */
+        /** The SCT references a log whose temporal interval has expired. Not reported yet: Seal doesn't check the interval. */
         public data class LogExpired(override val sct: SignedCertificateTimestamp) : Invalid()
 
         /** The SCT references a log that has been rejected (state = [LogState.REJECTED]). */

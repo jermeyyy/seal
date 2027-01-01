@@ -23,7 +23,7 @@ Published to Maven Central under group `io.github.jermeyyy` with artifacts `seal
 ./gradlew :seal-core:iosSimulatorArm64Test     # iOS simulator tests
 
 # Run demo app
-./gradlew :composeApp:assembleDebug            # Android
+./gradlew :androidApp:assembleDebug            # Android
 ./gradlew :composeApp:run                       # Desktop JVM
 ./gradlew :composeApp:wasmJsBrowserDevelopmentRun  # Web
 
@@ -54,7 +54,7 @@ iOS demo: open `iosApp/iosApp.xcodeproj` in Xcode.
 - **androidMain** (depends on jvmSharedMain) — JCE crypto, Android resource loading, disk cache, Conscrypt Android
 - **jvmMain** (depends on jvmSharedMain) — Conscrypt openjdk-uber, JVM disk cache
 - **iosMain** — Security framework crypto, SecTrust evaluation, URLSession helpers, NSBundle resources
-- **wasmJsMain** — Browser integration (CT handled natively by browsers; audit-mode only)
+- **wasmJsMain** — Browser integration (CT handled natively by browsers; Seal checks nothing there)
 - **commonTest** — 12 test classes covering ASN.1, host matching, log list, config, SCT parsing, X.509, verification, policy
 - **jvmSharedTest** — OkHttp interceptor integration tests
 
@@ -77,7 +77,7 @@ iOS demo: open `iosApp/iosApp.xcodeproj` in Xcode.
 
 - **Fail-open default** — connections are never blocked by CT failures unless `failOnError = true`
 - **`explicitApi()` mode** on all library modules — every public symbol needs an explicit visibility modifier
-- **Conscrypt required on Android/JVM** — for TLS extension and OCSP SCT access
+- **Conscrypt required on Android/JVM** — for TLS extension SCTs (SCTs in stapled OCSP responses are read but not counted yet)
 - **Pure Kotlin ASN.1 parser** — no Bouncy Castle dependency, works in commonMain
 - **Bundled log list** — embedded fallback for offline operation
 - **Lenient JSON parsing** — always `ignoreUnknownKeys = true`

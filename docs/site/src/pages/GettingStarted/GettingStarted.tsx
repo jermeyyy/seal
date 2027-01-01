@@ -32,19 +32,24 @@ export default function GettingStarted() {
           Configure module dependencies in your KMP project's <code>build.gradle.kts</code>:
         </p>
         <CodeBlock code={gradleDependencies} language="kotlin" title="build.gradle.kts" />
+        <p>
+          Seal doesn't add OkHttp or a Ktor engine to your compile classpath, so declare the one you use
+          yourself. Apps need Kotlin 2.5 (2.4 is enough for Android or JVM only) and
+          Android <code>compileSdk</code> 37.
+        </p>
       </section>
 
       <section>
         <h2 id="quick-start-okhttp">Quick Start with OkHttp</h2>
         <p>
-          For Android projects using OkHttp, add the CT network interceptor:
+          For Android and JVM Desktop projects using OkHttp, set up CT on the client:
         </p>
         <CodeBlock code={okhttpBasicExample} language="kotlin" title="OkHttp Setup" />
 
         <div className={styles.note}>
-          <p><strong>💡 Important:</strong> You must use <code>addNetworkInterceptor()</code>, not 
-          <code>addInterceptor()</code>. Network interceptors have access to the TLS connection 
-          details needed for CT verification.</p>
+          <p><strong>💡 Important:</strong> Call <code>ConscryptInitializer.initialize()</code> before 
+          you build the client, also with Ktor. Without it, Seal only checks SCTs embedded in the 
+          certificate, not those that the server sends in the TLS handshake.</p>
         </div>
       </section>
 
@@ -74,8 +79,8 @@ export default function GettingStarted() {
             </tr>
             <tr>
               <td>iOS</td>
-              <td>iOS 13+</td>
-              <td>Ktor (Darwin engine)</td>
+              <td>iOS 15+</td>
+              <td>URLSession / Ktor (Darwin engine)</td>
             </tr>
             <tr>
               <td>JVM Desktop</td>
@@ -85,7 +90,7 @@ export default function GettingStarted() {
             <tr>
               <td>Web (wasmJs)</td>
               <td>Modern browser</td>
-              <td>Ktor (browser-native CT)</td>
+              <td>Any. CT is up to the browser</td>
             </tr>
           </tbody>
         </table>
@@ -107,7 +112,7 @@ export default function GettingStarted() {
             </tr>
             <tr>
               <td><code>seal-ktor</code></td>
-              <td>Ktor plugin for multiplatform CT verification</td>
+              <td>Sets up Seal on Ktor's OkHttp engine (Android, JVM Desktop) and Darwin engine (iOS)</td>
             </tr>
           </tbody>
         </table>
@@ -120,10 +125,10 @@ export default function GettingStarted() {
         </p>
         <ul>
           <li>
-            <Link to="/guides/okhttp">OkHttp Integration</Link> — Full guide for Android OkHttp setup
+            <Link to="/guides/okhttp">OkHttp Integration</Link> — Full guide for Android and JVM Desktop
           </li>
           <li>
-            <Link to="/guides/ktor">Ktor Integration</Link> — Multiplatform Ktor plugin guide
+            <Link to="/guides/ktor">Ktor Integration</Link> — Multiplatform Ktor guide
           </li>
           <li>
             <Link to="/guides/custom-policies">Custom Policies</Link> — Chrome and Apple CT policies
@@ -141,7 +146,8 @@ export default function GettingStarted() {
         <h3>💡 Pro Tip</h3>
         <p>
           Start with fail-open mode (the default) so CT failures don't break your app.
-          Once you're confident in your configuration, switch to fail-closed for maximum security.
+          Fail-closed is not recommended in 0.2.0, because the built-in log list doesn't update itself.
+          See <Link to="/guides/configuration">Configuration</Link>.
         </p>
       </div>
     </article>
