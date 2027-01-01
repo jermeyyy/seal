@@ -102,7 +102,7 @@ iOS demo: open `iosApp/iosApp.xcodeproj` in Xcode.
 
 - **Version catalog**: `gradle/libs.versions.toml` (Kotlin 2.5.0, Compose 1.13.0, AGP 9.5.3, Ktor 3.6.3)
 - **Convention plugin**: `build-logic/convention/` — `seal.publishing.gradle.kts` applies Vanniktech Maven Publish
-- **CI**: `.github/workflows/publish-release.yml` (Maven Central publishing on GitHub Release) and `deploy-pages.yml` (docs site)
+- **CI**: `.github/workflows/tests.yml` (builds and tests JVM, Android, web and iOS on every pull request and on main), `publish-release.yml` (Maven Central publishing on GitHub Release) and `deploy-pages.yml` (docs site)
 - **Release process**: documented in `.github/prompts/release.prompt.md` — bump versions in build files + docs constants, update CHANGELOG, tag, push, create GitHub Release
 - **Docs site**: React/Vite app at `docs/site/` (`npm run dev` / `npm run build`)
 

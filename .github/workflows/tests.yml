@@ -1,0 +1,99 @@
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its running checks. Every commit on main gets a full run.
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: JVM
+            tasks: :seal-core:jvmTest :seal-ktor:jvmTest :composeApp:desktopTest
+          # The libraries have no Android tests of their own: jvmTest covers the code they share with the JVM.
+          - name: Android
+            tasks: :seal-core:compileAndroidMain :seal-ktor:compileAndroidMain :androidApp:assembleDebug
+          - name: Web
+            tasks: :seal-core:wasmJsBrowserTest :seal-ktor:wasmJsBrowserTest :composeApp:wasmJsBrowserDistribution
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Build and test
+        run: ./gradlew ${{ matrix.tasks }} --continue --stacktrace
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-${{ matrix.name }}
+          path: '*/build/reports/tests/'
+          if-no-files-found: ignore
+
+  ios:
+    name: iOS
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Build and test
+        run: >-
+          ./gradlew
+          :seal-core:iosSimulatorArm64Test :seal-ktor:iosSimulatorArm64Test
+          :seal-core:compileKotlinIosArm64 :seal-ktor:compileKotlinIosArm64
+          --continue --stacktrace
+
+      - name: Build the demo app
+        run: >-
+          xcodebuild build
+          -project iosApp/iosApp.xcodeproj
+          -scheme iosApp
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          ARCHS=arm64
+          CODE_SIGNING_ALLOWED=NO
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-iOS
+          path: '*/build/reports/tests/'
+          if-no-files-found: ignore
