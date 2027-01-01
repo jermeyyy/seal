@@ -47,6 +47,10 @@ jobs:
       - name: Build and test
         run: ./gradlew ${{ matrix.tasks }} --continue --stacktrace
 
+      - name: List the tests that ran
+        if: always()
+        run: grep -rhoE --include='TEST-*.xml' '<testsuite name="[^"]*" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+"' */build/test-results || echo "No tests"
+
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7
@@ -89,6 +93,10 @@ jobs:
           -destination 'generic/platform=iOS Simulator'
           ARCHS=arm64
           CODE_SIGNING_ALLOWED=NO
+
+      - name: List the tests that ran
+        if: always()
+        run: grep -rhoE --include='TEST-*.xml' '<testsuite name="[^"]*" tests="[0-9]+" skipped="[0-9]+" failures="[0-9]+"' */build/test-results || echo "No tests"
 
       - name: Upload test reports
         if: failure()
