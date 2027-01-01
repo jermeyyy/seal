@@ -7,12 +7,15 @@ import java.security.KeyStore
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
+/** Creates [CTTrustManager]s on top of the system's default trust manager. */
 public object CTTrustManagerFactory {
+    /** Creates a trust manager with the DSL builder. */
     public fun create(block: CTConfigurationBuilder.() -> Unit = {}): CTTrustManager {
         val config = ctConfiguration(block)
         return create(config)
     }
 
+    /** Creates a trust manager from an existing [configuration]. */
     public fun create(configuration: CTConfiguration): CTTrustManager {
         val systemTrustManager = getSystemTrustManager()
         return CTTrustManager(systemTrustManager, configuration)

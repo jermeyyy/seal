@@ -24,7 +24,7 @@ public sealed class VerificationResult {
 
         /**
          * CT compliance was confirmed by the operating system's built-in verifier
-         * (e.g., Apple's SecTrust CT evaluation).
+         * (e.g., Apple's SecTrust CT evaluation), after the configured policy was not met.
          *
          * The OS handles TLS extension and OCSP SCTs internally and does not expose
          * individual SCT details to the application, so [validScts][Trusted.validScts]
@@ -42,13 +42,13 @@ public sealed class VerificationResult {
             public val coreVerificationResult: VerificationResult? = null,
         ) : Success()
 
-        /** Verification was skipped because the connection is not secured (plain HTTP). */
+        /** The connection is not secured (plain HTTP). Not reported yet: Seal doesn't report unencrypted requests. */
         public data object InsecureConnection : Success()
 
-        /** Verification was skipped because the host is excluded by the host matcher. */
+        /** Verification was skipped because the host matcher doesn't select the host. */
         public data object DisabledForHost : Success()
 
-        /** Verification was skipped because the log list is stale and the policy allows it. */
+        /** Verification was skipped because the log list is stale. Not reported yet: Seal uses a stale list as it is. */
         public data object DisabledStaleLogList : Success()
     }
 
@@ -56,7 +56,11 @@ public sealed class VerificationResult {
      * Verification failed — the connection does not satisfy the CT policy.
      */
     public sealed class Failure : VerificationResult() {
-        /** No SCTs were found in the certificate, TLS extension, or OCSP response. */
+        /**
+         * No SCTs were found in the certificate or the TLS extension.
+         *
+         * SCTs inside a stapled OCSP response are not found yet on Android and the JVM.
+         */
         public data object NoScts : Failure()
 
         /**

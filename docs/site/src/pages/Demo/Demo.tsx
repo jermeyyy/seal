@@ -7,7 +7,7 @@ git clone https://github.com/jermeyyy/seal.git
 cd seal
 
 # Run the Android demo app
-./gradlew :composeApp:installDebug
+./gradlew :androidApp:installDebug
 
 # Run the Desktop demo app
 ./gradlew :composeApp:run
@@ -18,23 +18,21 @@ cd seal
 # Run on iOS (macOS only)
 open iosApp/iosApp.xcodeproj`
 
-const demoAppCode = `// The demo app showcases CT verification in action
+const demoAppCode = `// Simplified from CtVerificationRepository
 val client = HttpClient(OkHttp) {
     certificateTransparency {
-        // Verify all hosts
-        +"*.*"
+        // All hosts are checked by default
+        failOnError = false
         
-        // Log results
+        // Collect the results
         logger = { host, result ->
             println("CT: $host -> $result")
         }
     }
 }
 
-// Make a request and see CT results in the logs
-val response = client.get("https://www.google.com")
-println("Status: \${response.status}")
-println("CT verification passed!")`
+// The logger is called with the result of this connection
+client.get("https://www.google.com")`
 
 export default function Demo() {
   return (
@@ -42,26 +40,26 @@ export default function Demo() {
       <h1>Demo Application</h1>
       <p className={styles.intro}>
         The Seal demo application showcases Certificate Transparency verification in action. 
-        See how CT enforcement works on real HTTPS connections across Android, iOS, JVM Desktop, and Web.
+        It checks real HTTPS connections on Android, iOS and JVM Desktop.
       </p>
 
       <section>
         <h2 id="screenshots">Screenshots</h2>
         <div className={styles.screenshotsGrid}>
           <div className={styles.screenshotCard}>
-            <img src="/demo-android.png" alt="Seal demo app on Android" className={styles.screenshotImg} />
+            <img src={`${import.meta.env.BASE_URL}demo-android.png`} alt="Seal demo app on Android" className={styles.screenshotImg} />
             <p className={styles.screenshotCaption}>Android</p>
           </div>
           <div className={styles.screenshotCard}>
-            <img src="/demo-ios.png" alt="Seal demo app on iOS" className={styles.screenshotImg} />
+            <img src={`${import.meta.env.BASE_URL}demo-ios.png`} alt="Seal demo app on iOS" className={styles.screenshotImg} />
             <p className={styles.screenshotCaption}>iOS</p>
           </div>
           <div className={styles.screenshotCard}>
-            <img src="/demo-desktop.png" alt="Seal demo app on JVM Desktop" className={styles.screenshotImg} />
+            <img src={`${import.meta.env.BASE_URL}demo-desktop.png`} alt="Seal demo app on JVM Desktop" className={styles.screenshotImg} />
             <p className={styles.screenshotCaption}>JVM Desktop</p>
           </div>
           <div className={styles.screenshotCard}>
-            <img src="/demo-web.png" alt="Seal demo app on Web" className={styles.screenshotImg} />
+            <img src={`${import.meta.env.BASE_URL}demo-web.png`} alt="Seal demo app on Web" className={styles.screenshotImg} />
             <p className={styles.screenshotCaption}>Web</p>
           </div>
         </div>
@@ -76,28 +74,28 @@ export default function Demo() {
           </div>
 
           <div className={styles.featureCard}>
-            <h3>Log Inspection</h3>
-            <p>View SCT details, log IDs, and verification results for each connection.</p>
+            <h3>SCT Details</h3>
+            <p>View the SCTs, log IDs, and verification results for each connection.</p>
           </div>
 
           <div className={styles.featureCard}>
-            <h3>Host Configuration</h3>
-            <p>Configure inclusion and exclusion patterns and see how they affect verification.</p>
+            <h3>Your Own URLs</h3>
+            <p>Run the built-in list of websites, or enter a URL to check.</p>
           </div>
 
           <div className={styles.featureCard}>
-            <h3>Policy Comparison</h3>
-            <p>Compare Chrome CT Policy vs Apple CT Policy results side by side.</p>
+            <h3>OkHttp and Ktor</h3>
+            <p>Switch between both clients on Android and JVM Desktop.</p>
           </div>
 
           <div className={styles.featureCard}>
-            <h3>Error Handling</h3>
-            <p>See fail-open vs fail-closed behavior with different configurations.</p>
+            <h3>Certificate Pinning</h3>
+            <p>See what happens when a pin matches and when it doesn't.</p>
           </div>
 
           <div className={styles.featureCard}>
             <h3>Multiplatform</h3>
-            <p>Same verification logic running on Android (OkHttp), iOS (Darwin), JVM Desktop (OkHttp), and Web (browser-native).</p>
+            <p>Same verification logic on Android (OkHttp), iOS (Darwin) and JVM Desktop (OkHttp). The Web version only makes the requests.</p>
           </div>
         </div>
       </section>
@@ -110,9 +108,9 @@ export default function Demo() {
             <h3>Android</h3>
             <ul>
               <li><strong>HTTP Client:</strong> OkHttp with network interceptor</li>
-              <li><strong>SCT Source:</strong> Conscrypt TLS extension extraction</li>
+              <li><strong>SCT Source:</strong> Certificate, and TLS extension through Conscrypt</li>
               <li><strong>Log List:</strong> Built into Seal</li>
-              <li><strong>Verification:</strong> Pure Kotlin crypto verification</li>
+              <li><strong>Crypto:</strong> Java security APIs</li>
             </ul>
           </div>
 
@@ -120,8 +118,8 @@ export default function Demo() {
             <h3>iOS</h3>
             <ul>
               <li><strong>HTTP Client:</strong> URLSession via Ktor Darwin engine</li>
-              <li><strong>SCT Source:</strong> SecTrust API</li>
-              <li><strong>Verification:</strong> Platform CT support via Security framework</li>
+              <li><strong>SCT Source:</strong> Certificate. For other SCTs, Seal asks iOS</li>
+              <li><strong>Crypto:</strong> Security framework</li>
             </ul>
           </div>
 
@@ -129,8 +127,8 @@ export default function Demo() {
             <h3>JVM Desktop</h3>
             <ul>
               <li><strong>HTTP Client:</strong> OkHttp with network interceptor</li>
-              <li><strong>SCT Source:</strong> Conscrypt TLS extension extraction</li>
-              <li><strong>Verification:</strong> Pure Kotlin crypto verification</li>
+              <li><strong>SCT Source:</strong> Certificate, and TLS extension through Conscrypt</li>
+              <li><strong>Crypto:</strong> Java security APIs</li>
             </ul>
           </div>
 
@@ -138,8 +136,7 @@ export default function Demo() {
             <h3>Web (wasmJs)</h3>
             <ul>
               <li><strong>HTTP Client:</strong> Browser Fetch API</li>
-              <li><strong>CT Handling:</strong> Browser-native CT enforcement</li>
-              <li><strong>Mode:</strong> Audit mode (browsers handle CT natively)</li>
+              <li><strong>CT Handling:</strong> Up to the browser. Seal checks nothing</li>
             </ul>
           </div>
         </div>
@@ -161,8 +158,8 @@ export default function Demo() {
 
         <div className={styles.note}>
           <p><strong>💡 Tip:</strong> The demo application source code is in 
-            <code>composeApp/src/</code>. Check the common main source set for 
-            shared CT configuration code.</p>
+            <code>composeApp/src/</code>. The CT configuration is in 
+            the <code>CtVerificationRepository</code> of each platform.</p>
         </div>
       </section>
 

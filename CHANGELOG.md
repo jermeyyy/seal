@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `debugLogger` in the Certificate Transparency configuration: receives diagnostic messages about each verification step, such as which SCTs were found and why one was rejected. Off by default.
 
 ### Fixed
+- Documentation: the README, website and API docs now describe what Seal does. They wrongly said that SCTs inside stapled OCSP responses are checked on Android and desktop, and that Seal reports CT results in the browser. They now also say that `failOnError = true` with OkHttp refuses the response after the request has been sent.
 - Certificate Transparency checks no longer print to the app's console. To see those messages again, set `debugLogger = { println("SealCT: $it") }`.
 
 ## [0.2.0] - 2026-12-30

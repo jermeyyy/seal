@@ -521,7 +521,7 @@ export default function WhyCT() {
           </li>
           <li>
             <strong>No app updates required:</strong> Unlike pinning, CT does not require shipping new
-            application binaries when certificates change.
+            application binaries when certificates change. Clients do need a current list of trusted logs.
           </li>
           <li>
             <strong>No connection-time latency:</strong> Unlike OCSP, <code>SCT</code>s are embedded in
@@ -548,8 +548,8 @@ export default function WhyCT() {
       <section>
         <h2 id="comparison">CT vs SSL Pinning: Comparison</h2>
         <p>
-          The following table summarizes the key differences between SSL pinning and Certificate
-          Transparency as approaches to TLS security:
+          The following table summarizes the key differences between SSL pinning with pins built into the
+          app and Certificate Transparency as approaches to TLS security:
         </p>
 
         <table>
@@ -564,12 +564,12 @@ export default function WhyCT() {
             <tr>
               <td>Risk of bricking app</td>
               <td><strong style={{ color: '#e53e3e' }}>High</strong> — cert rotation breaks pinned apps</td>
-              <td><strong style={{ color: '#38a169' }}>None</strong> — no hardcoded values</td>
+              <td><strong style={{ color: '#38a169' }}>Low</strong> — but blocking with an outdated log list refuses valid certificates</td>
             </tr>
             <tr>
               <td>Maintenance burden</td>
               <td><strong style={{ color: '#e53e3e' }}>High</strong> — manual pin rotation</td>
-              <td><strong style={{ color: '#38a169' }}>Low</strong> — automatic via log ecosystem</td>
+              <td><strong style={{ color: '#38a169' }}>Low</strong> — keep the log list current</td>
             </tr>
             <tr>
               <td>Detects misissued certs</td>
@@ -579,7 +579,7 @@ export default function WhyCT() {
             <tr>
               <td>Requires app updates</td>
               <td><strong style={{ color: '#e53e3e' }}>Yes</strong> — for every pin change</td>
-              <td><strong style={{ color: '#38a169' }}>No</strong> — verification is automatic</td>
+              <td><strong style={{ color: '#38a169' }}>No</strong> — not when certificates change</td>
             </tr>
             <tr>
               <td>Browser enforcement</td>
@@ -610,20 +610,24 @@ export default function WhyCT() {
         <h2 id="seal-ct">How Seal Implements CT</h2>
         <p>
           <strong>Seal</strong> brings Certificate Transparency verification to Kotlin Multiplatform
-          applications. While browsers like Chrome and Safari already enforce CT, mobile apps
-          using platform networking libraries do not get this protection by default.
+          applications. Some platforms already check CT for apps:{' '}
+          <a href="https://support.apple.com/en-us/103214" target="_blank" rel="noopener noreferrer">iOS</a> requires
+          it for publicly trusted certificates, and{' '}
+          <a href="https://developer.android.com/privacy-and-security/security-config" target="_blank" rel="noopener noreferrer">Android</a>{' '}
+          can since version 16, where apps have to turn it on. It is on by default since Android 17. Older
+          Android versions and JVM desktop apps don't get this protection from the platform.
         </p>
         <p>
-          Seal fills this gap by providing:
+          Seal provides:
         </p>
         <ul className={styles.benefitList}>
           <li>
-            <strong>An OkHttp network interceptor</strong> for Android apps that verifies{' '}
-            <code>SCT</code>s on every HTTPS connection.
+            <strong>An OkHttp integration</strong> for Android and JVM Desktop apps that verifies{' '}
+            <code>SCT</code>s on HTTPS requests.
           </li>
           <li>
-            <strong>A Ktor client plugin</strong> for Kotlin Multiplatform projects that adds CT
-            verification across Android, iOS, JVM Desktop, and Web.
+            <strong>A Ktor integration</strong> for Kotlin Multiplatform projects that adds CT
+            verification on Android, iOS and JVM Desktop. On the Web, CT is up to the browser.
           </li>
           <li>
             <strong>Configurable verification policies</strong> — choose how many <code>SCT</code>s
@@ -631,8 +635,8 @@ export default function WhyCT() {
           </li>
           <li>
             <strong>A shared core library</strong> (<code>seal-core</code>) implementing{' '}
-            <code>SCT</code> parsing, signature verification, and log list management in pure Kotlin
-            Multiplatform code.
+            <code>SCT</code> parsing, policies, and log list management in shared Kotlin code. Signatures
+            are checked with each platform's crypto APIs.
           </li>
         </ul>
 

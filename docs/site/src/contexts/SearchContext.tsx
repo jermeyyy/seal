@@ -41,13 +41,13 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       id: 'guides-okhttp',
       title: 'OkHttp Integration',
       route: '/guides/okhttp',
-      content: 'Integrate Certificate Transparency verification with OkHttp using network interceptors'
+      content: 'Integrate Certificate Transparency verification with OkHttp on Android and JVM Desktop, with an interceptor or CTTrustManager'
     },
     {
       id: 'guides-ktor',
       title: 'Ktor Integration',
       route: '/guides/ktor',
-      content: 'Use the Seal Ktor plugin for multiplatform Certificate Transparency'
+      content: 'Use Seal with Ktor for multiplatform Certificate Transparency'
     },
     {
       id: 'guides-custom-policies',

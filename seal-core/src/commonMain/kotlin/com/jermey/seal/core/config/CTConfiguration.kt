@@ -22,12 +22,12 @@ public class CTConfiguration internal constructor(
     public val logger: ((host: String, result: VerificationResult) -> Unit)?,
     /** Optional callback for diagnostic messages about each verification step. */
     public val debugLogger: ((message: String) -> Unit)?,
-    /** URL of the CT log list JSON. */
+    /** Has no effect yet. See [CTConfigurationBuilder.logListUrl]. */
     public val logListUrl: String,
-    /** Optional custom log list cache. */
+    /** Optional cache for lists from [logListNetworkDataSource]. */
     public val logListCache: LogListCache?,
-    /** Optional custom network data source for the log list. */
+    /** Optional source of a newer log list than the built-in one. */
     public val logListNetworkDataSource: LogListDataSource?,
-    /** Maximum age of the cached log list before refresh. */
+    /** Age at which a cached log list is fetched again. */
     public val logListMaxAge: Duration,
 )

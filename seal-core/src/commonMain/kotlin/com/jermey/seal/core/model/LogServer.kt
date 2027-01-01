@@ -13,7 +13,7 @@ import kotlin.time.Instant
  * @property operator The name of the operator managing this log.
  * @property url The submission URL of this log server.
  * @property state The current lifecycle state of this log.
- * @property temporalInterval Optional time range during which this log accepts certificates.
+ * @property temporalInterval Optional range of expiry dates that this log accepts. Verification doesn't check it yet.
  * @see LogOperator
  * @see LogState
  */
@@ -48,10 +48,9 @@ public data class LogServer(
 }
 
 /**
- * Defines the time range during which a CT log accepts certificates.
+ * Defines which certificates a CT log accepts, by their expiry date.
  *
- * Certificates with a `notBefore` date outside this interval are not accepted
- * by the corresponding log server.
+ * The log doesn't accept certificates whose `notAfter` date is outside this interval.
  *
  * @property startInclusive The start of the acceptance window (inclusive).
  * @property endExclusive The end of the acceptance window (exclusive).

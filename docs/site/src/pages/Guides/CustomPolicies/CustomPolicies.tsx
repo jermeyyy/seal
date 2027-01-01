@@ -25,8 +25,8 @@ export default function CustomPolicies() {
       <section>
         <h2 id="chrome-ct-policy">Chrome CT Policy</h2>
         <p>
-          The Chrome CT Policy is the default policy used by Seal. It mirrors the 
-          requirements that Google Chrome uses for CT enforcement:
+          The Chrome CT Policy is the default policy used by Seal. It follows 
+          Chrome's rules for the number of SCTs and log operators:
         </p>
         <ul>
           <li>SCTs must come from at least two different log operators. Any operators count, so a Google log is not required</li>
@@ -38,7 +38,7 @@ export default function CustomPolicies() {
       <section>
         <h2 id="apple-ct-policy">Apple CT Policy</h2>
         <p>
-          The Apple CT Policy follows Apple's requirements for Certificate Transparency. 
+          The Apple CT Policy follows Apple's rules for the number of SCTs and log operators. 
           Seal checks it against the same log list as the Chrome policy:
         </p>
         <ul>
@@ -70,12 +70,16 @@ export default function CustomPolicies() {
         </p>
         <ul>
           <li><code>certificateLifetimeDays</code> — the lifetime of the certificate in days, useful for scaling SCT requirements</li>
-          <li><code>sctResults</code> — a list of <code>SctVerificationResult</code> values, each either <code>Valid</code> (with the SCT and log operator) or an <code>Invalid</code> subtype such as <code>FailedVerification</code>, <code>LogNotTrusted</code>, <code>LogExpired</code>, <code>LogRejected</code>, or <code>SignatureMismatch</code></li>
+          <li><code>sctResults</code> — a list of <code>SctVerificationResult</code> values, each either <code>Valid</code> (with the SCT and log operator) or an <code>Invalid</code> subtype: <code>LogNotTrusted</code>, <code>LogRejected</code>, <code>SignatureMismatch</code> or <code>FailedVerification</code>. <code>LogExpired</code> exists too, but isn't reported yet</li>
         </ul>
         <p>
           The method returns a <code>VerificationResult</code>: either <code>Success.Trusted</code> with the 
           valid SCTs, or a <code>Failure</code> variant such as <code>NoScts</code>, <code>TooFewSctsTrusted</code>, 
           <code>TooFewDistinctOperators</code>, or <code>LogServersFailed</code>.
+        </p>
+
+        <p>
+          Seal doesn't ask the policy about certificates without any SCTs. They always fail with <code>NoScts</code>.
         </p>
 
         <CodeBlock code={customPolicyCreationExample} language="kotlin" title="Custom Policy Implementation" />
@@ -91,6 +95,11 @@ export default function CustomPolicies() {
         </p>
 
         <CodeBlock code={customPolicyUsageExample} language="kotlin" title="Using a Custom Policy" />
+
+        <div className={styles.note}>
+          <p><strong>💡 Note:</strong> On iOS, a certificate that doesn't meet your policy still passes 
+          if iOS confirms CT. The result is then <code>Success.OsVerified</code>.</p>
+        </div>
       </section>
 
       <section>

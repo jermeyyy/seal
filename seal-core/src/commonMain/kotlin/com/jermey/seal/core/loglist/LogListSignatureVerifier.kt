@@ -6,6 +6,8 @@ import com.jermey.seal.core.model.SignatureAlgorithm
 /**
  * Verifies the digital signature of a CT log list JSON file.
  * The log list is signed by Google using ECDSA with the key in [GoogleLogListPublicKey].
+ *
+ * The OkHttp, TrustManager and iOS integrations don't use it. They trust the configured log list source.
  */
 public class LogListSignatureVerifier(
     private val cryptoVerifier: CryptoVerifier,

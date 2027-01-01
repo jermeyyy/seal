@@ -12,7 +12,7 @@ export default function Ktor() {
     <article className={styles.guides}>
       <h1>Ktor Integration</h1>
       <p className={styles.intro}>
-        Use the Seal Ktor plugin for Certificate Transparency verification in 
+        Use Seal with Ktor for Certificate Transparency verification in 
         Kotlin Multiplatform projects. Android, iOS, and JVM Desktop share the same 
         configuration options. On the Web, the browser handles CT.
       </p>
@@ -24,6 +24,11 @@ export default function Ktor() {
           from the source set of each platform:
         </p>
         <CodeBlock code={ktorBasicExample} language="kotlin" title="Basic Ktor Setup" />
+
+        <p>
+          On Android and JVM Desktop, call <code>ConscryptInitializer.initialize()</code> once before you 
+          create the client. Without it, Seal only checks SCTs embedded in the certificate.
+        </p>
 
         <div className={styles.note}>
           <p><strong>Upgrading from 0.1.0:</strong> <code>install(CertificateTransparency)</code> never 
@@ -60,22 +65,22 @@ export default function Ktor() {
             <tr>
               <td>Android</td>
               <td>OkHttp</td>
-              <td>Conscrypt TLS extension</td>
+              <td>Certificate, and TLS extension through Conscrypt</td>
             </tr>
             <tr>
               <td>iOS</td>
               <td>Darwin</td>
-              <td>SecTrust API</td>
+              <td>Certificate. For other SCTs, Seal asks iOS</td>
             </tr>
             <tr>
               <td>JVM Desktop</td>
               <td>OkHttp</td>
-              <td>Conscrypt TLS extension</td>
+              <td>Certificate, and TLS extension through Conscrypt</td>
             </tr>
             <tr>
               <td>Web (wasmJs)</td>
               <td>Js</td>
-              <td>Browser-native CT</td>
+              <td>None. CT is up to the browser</td>
             </tr>
           </tbody>
         </table>
@@ -85,21 +90,26 @@ export default function Ktor() {
         <h2 id="engine-selection">Engine Selection</h2>
         <p>
           When using Ktor on Android or JVM Desktop, make sure you're using the OkHttp engine. On iOS, 
-          use the Darwin engine. On Web (wasmJs), the browser handles CT natively and Seal adds nothing 
-          to the Ktor client. On the other platforms, Seal uses the engine's native TLS stack to extract SCTs.
+          use the Darwin engine. On Web (wasmJs), CT is up to the browser and Seal adds nothing 
+          to the Ktor client. Seal has no integration for other engines, such as CIO.
+        </p>
+        <p>
+          With the OkHttp engine, Seal replaces the <code>sslSocketFactory</code> that was set before it with one 
+          that uses the system's trusted certificates. WebSocket connections aren't checked.
         </p>
 
         <div className={styles.note}>
           <p><strong>💡 Note:</strong> On iOS, name the engine 
-          with <code>HttpClient(Darwin)</code>. Seal hooks into the <code>URLSession</code> delegate 
-          for TLS verification.</p>
+          with <code>HttpClient(Darwin)</code>. Seal uses the engine's <code>handleChallenge</code>. A handler 
+          that you set before <code>certificateTransparency</code> runs after Seal's checks. One that you set 
+          later replaces them.</p>
         </div>
       </section>
 
       <section>
         <h2 id="next-steps">Next Steps</h2>
         <ul>
-          <li><Link to="/guides/okhttp">OkHttp Integration</Link> — Direct OkHttp interceptor usage</li>
+          <li><Link to="/guides/okhttp">OkHttp Integration</Link> — Using OkHttp directly</li>
           <li><Link to="/guides/ios">iOS Integration</Link> — iOS-specific details</li>
           <li><Link to="/guides/pinning">Certificate Pinning</Link> — Accept only the keys you list</li>
           <li><Link to="/guides/configuration">Configuration Reference</Link> — All available options</li>

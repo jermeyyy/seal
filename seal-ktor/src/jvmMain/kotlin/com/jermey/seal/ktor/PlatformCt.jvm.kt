@@ -23,6 +23,10 @@ import io.ktor.client.engine.okhttp.OkHttpConfig
  * }
  * ```
  *
+ * Call [ConscryptInitializer.initialize][com.jermey.seal.jvm.ConscryptInitializer.initialize] before you create the
+ * client. Without it, only SCTs embedded in the certificate are checked. This replaces an `sslSocketFactory` set before
+ * it. WebSockets aren't checked.
+ *
  * @param block DSL configuration block for CT settings.
  */
 public fun HttpClientConfig<OkHttpConfig>.certificateTransparency(

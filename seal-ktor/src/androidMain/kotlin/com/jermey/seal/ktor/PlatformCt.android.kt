@@ -11,7 +11,7 @@ import io.ktor.client.engine.okhttp.OkHttpConfig
  *
  * Configures the OkHttp engine with a Conscrypt SSLSocketFactory that enables CT
  * and a [CertificateTransparencyInterceptor][com.jermey.seal.jvm.okhttp.CertificateTransparencyInterceptor]
- * as a network interceptor, performing CT verification on every HTTPS connection.
+ * as a network interceptor, performing CT verification on every HTTPS request.
  *
  * Usage:
  * ```kotlin
@@ -23,6 +23,10 @@ import io.ktor.client.engine.okhttp.OkHttpConfig
  *     }
  * }
  * ```
+ *
+ * Call [ConscryptInitializer.initialize][com.jermey.seal.jvm.ConscryptInitializer.initialize] before you create the
+ * client. Without it, only SCTs embedded in the certificate are checked. This replaces an `sslSocketFactory` set before
+ * it. WebSockets aren't checked.
  *
  * @param block DSL configuration block for CT settings.
  */

@@ -39,9 +39,9 @@ Seal closes this gap at the application layer.
 
 - **Cross-platform** — shared verification logic in pure Kotlin with platform-native crypto
 - **4 targets** — Android, iOS, JVM Desktop, and Web (wasmJs)
-- **All 3 SCT delivery methods** — X.509 embedded extensions, TLS extensions, and OCSP stapling
+- **Embedded and TLS-extension SCTs** — SCTs inside stapled OCSP responses are not counted yet on Android and JVM Desktop
 - **OkHttp interceptor** — drop-in network interceptor for Android and JVM Desktop
-- **Ktor plugin** — multiplatform `HttpClient` plugin for all platforms
+- **Ktor integration** — the same options for the OkHttp engine (Android, JVM Desktop) and the Darwin engine (iOS)
 - **TrustManager wrapper** — `CTTrustManager` for Android and JVM Desktop
 - **Configurable policies** — built-in Chrome and Apple presets, or define your own
 - **Fail-open by default** — connections are never blocked unless you opt in
@@ -55,7 +55,7 @@ Seal closes this gap at the application layer.
 ```mermaid
 graph TD
     composeApp[":composeApp<br>(Demo App)<br>Android · iOS · Desktop · Web"]
-    ktor[":seal-ktor<br>Ktor Plugin<br>Android · iOS · JVM · wasmJs"]
+    ktor[":seal-ktor<br>Ktor Integration<br>Android · iOS · JVM · wasmJs"]
     core[":seal-core<br>Models · ASN.1 · SCT Parser<br>Policy Engine · Platform Integrations<br>Android · iOS · JVM · wasmJs"]
 
     composeApp --> ktor
@@ -66,7 +66,7 @@ graph TD
 | Module | Type | Targets | Purpose |
 |--------|------|---------|---------|
 | `seal-core` | KMP library | Android, iOS, JVM, wasmJs | Data models, ASN.1/SCT parsing, verification engine, CT policies, platform integrations (OkHttp, Conscrypt, SecTrust, URLSession) |
-| `seal-ktor` | KMP library | Android, iOS, JVM, wasmJs | Ktor `HttpClient` plugin bridging platform implementations |
+| `seal-ktor` | KMP library | Android, iOS, JVM, wasmJs | Sets up Seal on Ktor's OkHttp and Darwin engines. Adds no checks on wasmJs |
 
 ### Which module do I need?
 
@@ -75,8 +75,8 @@ graph TD
 | Android app with OkHttp | `seal-core` |
 | iOS app with URLSession | `seal-core` |
 | JVM Desktop app with OkHttp | `seal-core` |
-| Any platform with Ktor | `seal-core` + `seal-ktor` |
-| Web (wasmJs) | `seal-core` (browser handles CT natively) |
+| Android, iOS or JVM Desktop with Ktor | `seal-core` + `seal-ktor` |
+| Web (wasmJs) | None needed. The modules compile for wasmJs so that shared code can use their types, but the browser does the checks |
 
 ## Installation
 
@@ -103,7 +103,7 @@ commonMain.dependencies {
     implementation(libs.seal.core)
 }
 
-// Ktor plugin (optional — multiplatform)
+// Ktor integration (optional)
 commonMain.dependencies {
     implementation(libs.seal.ktor)
 }
@@ -113,24 +113,29 @@ Or with raw coordinates:
 
 ```kotlin
 implementation("io.github.jermeyyy:seal-core:<version>")
-implementation("io.github.jermeyyy:seal-ktor:<version>")   // Optional - Ktor plugin
+implementation("io.github.jermeyyy:seal-ktor:<version>")   // Optional - Ktor integration
 ```
+
+Seal doesn't add OkHttp or a Ktor engine to your compile classpath, so declare the one you use yourself.
 
 ## Quick Start — OkHttp (Android & JVM Desktop)
 
 ```kotlin
-import com.jermey.seal.jvm.okhttp.certificateTransparencyInterceptor
+import com.jermey.seal.jvm.ConscryptInitializer
+import com.jermey.seal.jvm.okhttp.installCertificateTransparency
+
+// Once, before you build the client: in Application.onCreate() on Android, at program start on JVM Desktop
+ConscryptInitializer.initialize()
 
 val client = OkHttpClient.Builder()
-    .addNetworkInterceptor(
-        certificateTransparencyInterceptor {
-            // All hosts verified by default — no configuration required.
-        }
-    )
+    .installCertificateTransparency {
+        // All hosts verified by default — no configuration required.
+        logger = { host, result -> println("CT: $host: $result") }
+    }
     .build()
 ```
 
-> **Important:** The interceptor **must** be added as a **network interceptor** (not an application interceptor) so it runs after TLS negotiation and has access to the certificate chain.
+By default, Seal only reports problems through `logger` and never blocks a connection.
 
 ## Quick Start — Ktor
 
@@ -167,12 +172,14 @@ For full guide, see [Ktor Integration](https://jermeyyy.github.io/seal/guides/kt
 
 ## OkHttp Integration
 
-The OkHttp integration provides a `CertificateTransparencyInterceptor` that verifies SCTs on every HTTPS request.
-It supports all three SCT delivery methods: X.509 embedded, TLS extension, and OCSP stapling.
-This works on both **Android** and **JVM Desktop**.
+Seal checks each HTTPS request in an OkHttp network interceptor, on both **Android** and **JVM Desktop**. There are two ways to add it:
+
+| | SCTs it checks | Your `sslSocketFactory` |
+|---|---|---|
+| `installCertificateTransparency {}` | Embedded in the certificate, and sent in the TLS extension | Replaced by one that uses Conscrypt and the system's trusted certificates |
+| `addNetworkInterceptor(certificateTransparencyInterceptor {})` | Embedded in the certificate | Kept. Use this if you have your own trust manager |
 
 ```kotlin
-import com.jermey.seal.jvm.okhttp.certificateTransparencyInterceptor
 import com.jermey.seal.jvm.okhttp.installCertificateTransparency
 
 val client = OkHttpClient.Builder()
@@ -180,7 +187,7 @@ val client = OkHttpClient.Builder()
         +"*.example.com"
         -"internal.example.com"
         policy = ChromeCtPolicy()
-        failOnError = true
+        failOnError = false
         logger = { host, result ->
             println("CT: $host: $result")
         }
@@ -188,7 +195,7 @@ val client = OkHttpClient.Builder()
     .build()
 ```
 
-**Conscrypt** is required for TLS extension and OCSP SCT access. Initialize it early:
+**Conscrypt** comes with `seal-core` and is required for SCTs from the TLS extension, also with Ktor. Initialize it before you build the client. Otherwise, only embedded SCTs are checked:
 
 ```kotlin
 import com.jermey.seal.jvm.ConscryptInitializer
@@ -197,6 +204,12 @@ import com.jermey.seal.jvm.ConscryptInitializer
 // JVM Desktop: at program start
 ConscryptInitializer.initialize()
 ```
+
+Limits of the interceptor:
+
+- It runs when the server has answered. With `failOnError = true`, your app doesn't get the response, but the request has already been sent. To refuse the connection before that, use the [TrustManager](#trustmanager-integration-android--jvm-desktop).
+- OkHttp doesn't run network interceptors for WebSockets, so those connections aren't checked.
+- Add it with `addNetworkInterceptor`, not `addInterceptor`, which runs before there is a connection to check.
 
 For full guide, see [OkHttp Integration](https://jermeyyy.github.io/seal/guides/okhttp).
 
@@ -269,14 +282,14 @@ Always raise `sequence` when the pins change. Apps reject a lower number, and ch
 
 ## TrustManager Integration (Android & JVM Desktop)
 
-For apps that need CT verification at the TLS level (instead of the OkHttp interceptor level):
+`CTTrustManager` checks certificates during the TLS handshake, after the system's own checks. With `failOnError = true`, it refuses the connection before any request is sent. It checks embedded SCTs only:
 
 ```kotlin
 import com.jermey.seal.jvm.trust.CTTrustManagerFactory
 
 val ctTrustManager = CTTrustManagerFactory.create {
     +"*.example.com"
-    failOnError = true
+    failOnError = false // true is not recommended in 0.2.0, see the FAQ
 }
 
 // Use with SSLContext, OkHttp, or any TLS library
@@ -286,10 +299,10 @@ sslContext.init(null, arrayOf(ctTrustManager), null)
 
 ## Configuration Reference
 
-Both the OkHttp interceptor and the Ktor plugin share the same DSL (`CTConfigurationBuilder`):
+OkHttp, Ktor, `CTTrustManagerFactory` and `ctConfiguration {}` share the same DSL (`CTConfigurationBuilder`):
 
 ```kotlin
-certificateTransparencyInterceptor {
+installCertificateTransparency {
     // ── Host Filtering ──────────────────────────────────────────────
     +"*.example.com"          // include hosts matching pattern
     -"internal.example.com"   // exclude specific hosts (takes precedence)
@@ -305,23 +318,28 @@ certificateTransparencyInterceptor {
     logger = { host, result ->
         println("CT: $host -> $result")
     }
-    debugLogger = { message ->  // optional: details of each verification step, off by default
+    debugLogger = { message ->  // optional: details of each verification step. Not in 0.2.0, which prints them to the console
         println("SealCT: $message")
     }
 
     // ── Log List ────────────────────────────────────────────────────
-    logListUrl = "https://www.gstatic.com/ct/log_list/v3/log_list.json"
-    logListCache = myDiskCache   // optional: provide a custom cache
-    logListMaxAge = 24.hours     // how long to consider a cached list valid
+    logListNetworkDataSource = myLogListSource   // your source for a newer list. Without it, Seal uses its built-in list
+    logListCache = myDiskCache   // keeps lists from that source. In memory by default
+    logListMaxAge = 70.days      // age at which Seal asks your source again. 70 days by default
 }
 ```
+
+`logListUrl` also exists, but has no effect: Seal doesn't download it. Your `LogListDataSource` returns JSON in the format of Google's v3 log list. Seal doesn't check a signature on it, so your source has to make sure that the list is genuine.
+
+To keep the downloaded list between launches, set `logListCache` to `AndroidDiskCache(context)`, `IosDiskCache()` or `JvmDiskLogListCache()`.
 
 ### Host Patterns
 
 | Pattern | Matches | Does NOT Match |
 |---------|---------|----------------|
-| `+"*.example.com"` | `api.example.com`, `www.example.com` | `example.com` |
-| `+"**.example.com"` | `deep.sub.example.com` | `example.com` |
+| `+"api.example.com"` | `api.example.com` | Any other host |
+| `+"*.example.com"` | `api.example.com`, `www.example.com` | `example.com`, `deep.sub.example.com` |
+| `+"**.example.com"` | `api.example.com`, `deep.sub.example.com` | `example.com` |
 | No includes specified | All hosts | — |
 | `-"internal.example.com"` | Excluded (even if another pattern includes it) | — |
 
@@ -339,10 +357,11 @@ operators, and differ in how they count SCTs:
 | `ChromeCtPolicy` | ≥ 2 | ≥ 3 | Judged separately from embedded SCTs, ≥ 2 for any lifetime |
 | `AppleCtPolicy` | ≥ 2 | ≥ 3 | Counted together with embedded SCTs |
 
+Both policies accept SCTs from every log in the list except rejected ones.
+
 To use Apple's policy:
 
 ```kotlin
-// Kotlin DSL
 installCertificateTransparency {
     useApplePolicy() // or: policy = AppleCtPolicy()
 }
@@ -354,8 +373,8 @@ Seal ships with two built-in CT policies:
 
 | Policy | Description |
 |--------|-------------|
-| `ChromeCtPolicy()` | Mirrors Chrome's CT requirements — SCT count depends on certificate lifetime (default) |
-| `AppleCtPolicy()` | Mirrors Apple's CT requirements — counts embedded and handshake SCTs together |
+| `ChromeCtPolicy()` | Chrome's rules for the number of SCTs and operators (default) |
+| `AppleCtPolicy()` | Apple's rules for the number of SCTs and operators |
 
 You can implement a custom policy by implementing the `CTPolicy` interface:
 
@@ -375,27 +394,27 @@ val custom = CTPolicy { certificateLifetimeDays, sctResults ->
 }
 ```
 
-For more details, see [Configuration](https://jermeyyy.github.io/seal/guides/configuration).
+For more details, see [Custom Policies](https://jermeyyy.github.io/seal/guides/custom-policies).
 
 ## iOS
 
 ### SecTrust Integration
 
-`IosCertificateTransparencyVerifier` combines manual embedded-SCT verification with OS-level TLS/OCSP CT checking:
+`IosCertificateTransparencyVerifier` first checks the embedded SCTs against your policy. If that fails, it asks iOS, which also sees SCTs from the TLS extension and OCSP. If iOS confirms CT, the result is `Success.OsVerified`, even if your policy wasn't met:
 
 ```kotlin
 import com.jermey.seal.ios.IosCertificateTransparencyVerifier
 
 val configuration = ctConfiguration {
-    failOnError = true
+    logger = { host, result -> println("CT: $host: $result") }
 }
 val verifier = IosCertificateTransparencyVerifier(configuration)
-val result = verifier.verify(secTrust, host)
+val result = verifier.verify(secTrust, host) // suspend function
 ```
 
 ### URLSession Delegate
 
-`UrlSessionCtHelper` wraps CT verification for use in a `URLSessionDelegate`:
+`UrlSessionCtHelper` wraps CT verification for use in a `URLSessionDelegate`. It runs before the request is sent, and only adds to the system's own certificate checks. It blocks the calling thread while it checks. To avoid that, or to add certificate pinning, pass it to `UrlSessionTrustHandler` as `ctHelper`:
 
 ```kotlin
 import com.jermey.seal.ios.urlsession.UrlSessionCtHelper
@@ -427,9 +446,14 @@ Seal reports results through a sealed class hierarchy:
 sealed class VerificationResult {
     sealed class Success : VerificationResult() {
         data class Trusted(val validScts: List<SctVerificationResult.Valid>)
-        data object InsecureConnection      // HTTP — no TLS
-        data object DisabledForHost         // host excluded by matcher
-        data object DisabledStaleLogList    // stale log list, policy allows skip
+        data class OsVerified(              // iOS: confirmed by the system, not by your policy
+            val platform: String,
+            val ctConfirmed: Boolean,
+            val coreVerificationResult: VerificationResult?,
+        )
+        data object DisabledForHost         // host not selected by your patterns
+        data object InsecureConnection      // not reported yet
+        data object DisabledStaleLogList    // not reported yet
     }
     sealed class Failure : VerificationResult() {
         data object NoScts                  // no SCTs found
@@ -441,6 +465,8 @@ sealed class VerificationResult {
 }
 ```
 
+Unencrypted requests aren't checked. An outdated log list is used as it is, without a special result.
+
 ## Platform Notes
 
 ### Android
@@ -448,33 +474,33 @@ sealed class VerificationResult {
 | | |
 |---|---|
 | **Min SDK** | 24 (Android 7.0) |
-| **SCT Methods** | Embedded, TLS extension, OCSP stapling (all three) |
-| **Conscrypt** | Required for TLS extension and OCSP SCT access |
+| **SCT Methods** | Embedded, TLS extension |
+| **Conscrypt** | Comes with `seal-core`. Required for TLS extension SCTs |
 
 ### iOS
 
 | | |
 |---|---|
 | **Min Target** | iOS 15+ |
-| **Embedded SCTs** | Verified manually by Seal against its bundled log list |
-| **TLS / OCSP SCTs** | Delegated to OS via `SecTrustCopyResult` CT compliance flag |
+| **Embedded SCTs** | Verified by Seal against its log list |
+| **TLS / OCSP SCTs** | Checked by iOS. Seal reads the result from `SecTrustCopyResult` |
 
 ### JVM Desktop
 
 | | |
 |---|---|
 | **JVM Target** | 11+ |
-| **SCT Methods** | Embedded, TLS extension, OCSP stapling (all three) |
-| **Conscrypt** | Required (bundled via `conscrypt-openjdk-uber`) |
-| **Disk Cache** | `JvmDiskLogListCache` — defaults to `~/.seal/cache` |
+| **SCT Methods** | Embedded, TLS extension |
+| **Conscrypt** | Comes with `seal-core` (`conscrypt-openjdk-uber`). Required for TLS extension SCTs |
+| **Disk Cache** | `JvmDiskLogListCache`, if you set it as `logListCache`. Stores in `~/.seal/cache` by default |
 
 ### Web (wasmJs)
 
 | | |
 |---|---|
 | **Runtime** | Modern browsers with WebAssembly support |
-| **CT Verification** | Handled natively by the browser — Seal provides audit-mode reporting |
-| **Note** | Browsers enforce their own CT policies; Seal's verification is informational only |
+| **CT Verification** | Left to the browser. Seal checks and reports nothing |
+| **Note** | Browsers don't show certificates to web code, and not every browser enforces CT |
 
 ## API Documentation
 
@@ -486,7 +512,7 @@ The repository includes a Compose Multiplatform demo app targeting Android, iOS,
 
 ```shell
 # Android
-./gradlew :composeApp:assembleDebug
+./gradlew :androidApp:installDebug
 
 # JVM Desktop
 ./gradlew :composeApp:run
@@ -498,7 +524,7 @@ The repository includes a Compose Multiplatform demo app targeting Android, iOS,
 open iosApp/iosApp.xcodeproj
 ```
 
-The demo app makes HTTPS requests and displays CT verification results in real time.
+The demo app makes HTTPS requests and displays their CT verification results. It also has a certificate pinning screen. The web version only makes the requests, because browsers don't let it check certificates.
 
 ## FAQ / Troubleshooting
 
@@ -514,7 +540,11 @@ Application interceptors run before the connection is established and cannot acc
 <summary><strong>What happens when CT verification fails?</strong></summary>
 
 By default (`failOnError = false`), failures are reported through the `logger` callback but the connection proceeds normally (fail-open).
-If you set `failOnError = true`, a `SSLPeerUnverifiedException` is thrown and the connection is aborted.
+With `failOnError = true`, it depends on the integration:
+
+- **OkHttp, also through Ktor:** the call fails with an `SSLPeerUnverifiedException`. The request has already been sent by then, but your app doesn't get the response.
+- **`CTTrustManager`:** the TLS handshake fails, before a request is sent.
+- **iOS:** the connection is cancelled, before a request is sent.
 
 > **Not recommended in 0.2.0:** the built-in log list is from 7 February 2026 and doesn't update itself, so with `failOnError = true`
 > your app can start refusing websites with valid certificates.
@@ -524,8 +554,7 @@ If you set `failOnError = true`, a `SSLPeerUnverifiedException` is thrown and th
 <details>
 <summary><strong>Do I need Conscrypt?</strong></summary>
 
-On **Android** and **JVM Desktop**, Conscrypt is required to access TLS extension and OCSP-stapled SCTs. Without it, only embedded X.509 SCTs are verified.
-Call `ConscryptInitializer.initialize()` as early as possible.
+On **Android** and **JVM Desktop**, Conscrypt is required for SCTs from the TLS extension. It comes with `seal-core`, but you have to call `ConscryptInitializer.initialize()` before you build the client. Without that, only embedded SCTs are verified. Most certificates have embedded SCTs.
 
 On **iOS** and **Web**, Conscrypt is not used.
 
@@ -550,8 +579,8 @@ restricts which certificates are accepted. See [Certificate Pinning](#certificat
 <details>
 <summary><strong>Does the web target actually verify CT?</strong></summary>
 
-No. In browsers, Certificate Transparency is enforced natively by the browser engine.
-The wasmJs target provides the same API surface for code sharing but does not perform additional CT verification — the browser already handles it.
+No. Browsers don't show certificates to web code, so Seal can't check them there, and CT is up to the browser.
+The wasmJs target lets shared code use Seal's types, such as `CTConfigurationBuilder`. It has no `certificateTransparency {}`, and its crypto functions throw an `UnsupportedOperationException`.
 
 </details>
 
@@ -565,7 +594,7 @@ The wasmJs target provides the same API surface for code sharing but does not pe
 ./gradlew allTests
 
 # Build the demo app (Android)
-./gradlew :composeApp:assembleDebug
+./gradlew :androidApp:assembleDebug
 
 # Run the demo app (Desktop)
 ./gradlew :composeApp:run
@@ -573,8 +602,8 @@ The wasmJs target provides the same API surface for code sharing but does not pe
 # Run the demo app (Web)
 ./gradlew :composeApp:wasmJsBrowserDevelopmentRun
 
-# Generate API documentation
-./gradlew dokkaGenerateModuleHtml
+# Generate API documentation in build/dokka/html
+./gradlew dokkaGeneratePublicationHtml
 ```
 
 For the iOS demo app, open `iosApp/iosApp.xcodeproj` in Xcode and run from there.

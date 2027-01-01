@@ -11,6 +11,15 @@ import com.jermey.seal.ios.sectrust.SecTrustCtChecker
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.Security.SecTrustRef
 
+/**
+ * Checks the certificates of a `SecTrust` for Certificate Transparency.
+ *
+ * It first checks the SCTs embedded in the certificate against the configured policy. If that fails, it asks iOS, which
+ * also sees SCTs from the TLS extension and OCSP. If iOS confirms CT, the result is
+ * [OsVerified][VerificationResult.Success.OsVerified], even if the policy wasn't met.
+ *
+ * This doesn't replace the system's certificate validation.
+ */
 @OptIn(ExperimentalForeignApi::class)
 public class IosCertificateTransparencyVerifier(
     private val configuration: CTConfiguration,
@@ -31,6 +40,7 @@ public class IosCertificateTransparencyVerifier(
         debugLogger = configuration.debugLogger,
     )
 
+    /** Checks [secTrust] for [host], and reports the result to the configured `logger`. */
     public suspend fun verify(secTrust: SecTrustRef, host: String): VerificationResult {
         if (!configuration.hostMatcher.matches(host)) {
             return VerificationResult.Success.DisabledForHost.also {
